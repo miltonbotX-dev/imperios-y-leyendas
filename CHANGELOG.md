@@ -1,5 +1,14 @@
 # Registro de versiones — Imperios y Leyendas
 
+## v0.4.0 — Graficos
+
+- Edificios isométricos mas consistentes (vivienda, anden, qollqa, cantera, corral y centro) con tres o cinco niveles.
+- Terreno con muros de andenes, rocas y matas de ichu.
+- Aldeanos y llamas caminando por el pueblo.
+- Ciclo de dia y noche (amanecer, mediodia, atardecer, noche suave).
+- Particulas al recoger y al terminar una obra.
+- Logo, icono y fondo del valle retocados.
+
 ## v0.3.0 — Audio
 
 - Musica de fondo en bucle, de sabor andino (pentatonica, quena y charango sintetizados).

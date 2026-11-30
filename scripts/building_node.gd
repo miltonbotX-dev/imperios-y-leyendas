@@ -20,7 +20,6 @@ func setup(data: Dictionary) -> void:
 	z_as_relative = true
 	_sprite = Sprite2D.new()
 	_sprite.centered = true
-	_sprite.offset = Vector2(0, -70)
 	add_child(_sprite)
 	_refresh_sprite(data)
 	_bubble = Sprite2D.new()
@@ -71,6 +70,9 @@ func _refresh_sprite(data: Dictionary) -> void:
 	var path := "res://assets/bld_%s_%d.png" % [type, show_lv]
 	if ResourceLoader.exists(path):
 		_sprite.texture = load(path)
+		var h := float(_sprite.texture.get_height())
+		_sprite.offset = Vector2(0, -h * 0.5 + 22.0)
+		_bubble_height(h)
 	if bool(data.get("constructing", false)):
 		_sprite.modulate = Color(0.85, 0.85, 0.9, 0.72)
 	else:
@@ -128,7 +130,13 @@ func _sync(data: Dictionary) -> void:
 func _start_bubble_tween() -> void:
 	if _bubble_tween != null:
 		_bubble_tween.kill()
-	_bubble.position.y = -150
+	var base_y := _bubble.position.y
 	_bubble_tween = create_tween().set_loops()
-	_bubble_tween.tween_property(_bubble, "position:y", -162, 0.7).set_trans(Tween.TRANS_SINE)
-	_bubble_tween.tween_property(_bubble, "position:y", -150, 0.7).set_trans(Tween.TRANS_SINE)
+	_bubble_tween.tween_property(_bubble, "position:y", base_y - 12.0, 0.7).set_trans(Tween.TRANS_SINE)
+	_bubble_tween.tween_property(_bubble, "position:y", base_y, 0.7).set_trans(Tween.TRANS_SINE)
+
+
+func _bubble_height(tex_h: float) -> void:
+	if _bubble == null:
+		return
+	_bubble.position = Vector2(0, -tex_h * 0.55 - 20.0)

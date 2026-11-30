@@ -11,6 +11,9 @@ var _press_pos := Vector2.ZERO
 var _shots_dir := ""
 var _min_zoom := 0.55
 var _max_zoom := 1.35
+var _day_t := 0.18
+const DAY_LEN := 240.0
+var _sky: ColorRect
 
 
 func _ready() -> void:
@@ -24,12 +27,16 @@ func _ready() -> void:
 	_clamp_camera()
 	GameState.float_requested.connect(_on_float)
 	AudioManager.start_music()
+	_setup_sky()
 	if _shots_dir != "":
 		await _run_shots()
 
 
 func _process(delta: float) -> void:
 	GameState.tick(delta)
+	if _shots_dir == "":
+		_day_t = fmod(_day_t + delta / DAY_LEN, 1.0)
+		_update_sky()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -125,11 +132,77 @@ func _screen_to_world(screen: Vector2) -> Vector2:
 	return get_viewport().get_canvas_transform().affine_inverse() * screen
 
 
+func _setup_sky() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 5
+	add_child(layer)
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(root)
+	_sky = ColorRect.new()
+	_sky.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sky.color = Color(1, 1, 1, 0)
+	root.add_child(_sky)
+	_update_sky()
+
+
+func _update_sky() -> void:
+	if _sky == null:
+		return
+	_sky.color = _color_for_day(_day_t)
+
+
+func _color_for_day(t: float) -> Color:
+	# 0 dawn, 0.2 noon, 0.5 dusk, 0.75 night
+	var keys := [
+		[0.00, Color(1.0, 0.72, 0.5, 0.18)],
+		[0.12, Color(1.0, 0.9, 0.75, 0.06)],
+		[0.28, Color(1.0, 1.0, 1.0, 0.0)],
+		[0.48, Color(1.0, 0.62, 0.35, 0.20)],
+		[0.62, Color(0.55, 0.35, 0.45, 0.28)],
+		[0.75, Color(0.16, 0.2, 0.42, 0.38)],
+		[0.90, Color(0.3, 0.28, 0.45, 0.26)],
+		[1.00, Color(1.0, 0.72, 0.5, 0.18)],
+	]
+	for i in range(keys.size() - 1):
+		var a: Array = keys[i]
+		var b: Array = keys[i + 1]
+		if t >= float(a[0]) and t <= float(b[0]):
+			var u := 0.0 if is_equal_approx(float(b[0]) - float(a[0]), 0.0) else (t - float(a[0])) / (float(b[0]) - float(a[0]))
+			return a[1].lerp(b[1], u)
+	return Color(1, 1, 1, 0)
+
+
 func _on_float(cell: Vector2i, text: String, color: Color) -> void:
+	var pos: Vector2 = world.cell_to_local(cell) + Vector2(0, -90)
 	var fx := preload("res://scripts/float_text.gd").new()
-	fx.position = world.cell_to_local(cell) + Vector2(0, -90)
+	fx.position = pos
 	add_child(fx)
 	fx.setup(text, color)
+	_burst(pos, text.begins_with("+"))
+
+
+func _burst(pos: Vector2, collect: bool) -> void:
+	var p := CPUParticles2D.new()
+	p.position = pos
+	p.emitting = false
+	p.one_shot = true
+	p.explosiveness = 0.92
+	p.amount = 12 if collect else 8
+	p.lifetime = 0.55
+	p.direction = Vector2(0, -1)
+	p.spread = 55.0
+	p.gravity = Vector2(0, 40)
+	p.initial_velocity_min = 24.0
+	p.initial_velocity_max = 70.0
+	var tex_path := "res://assets/fx_spark.png" if collect else "res://assets/fx_dust.png"
+	if ResourceLoader.exists(tex_path):
+		p.texture = load(tex_path)
+	add_child(p)
+	p.emitting = true
+	get_tree().create_timer(0.8).timeout.connect(p.queue_free)
 
 
 func _run_shots() -> void:
@@ -155,6 +228,12 @@ func _run_shots() -> void:
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	_capture("04-bloqueo.png")
+	_day_t = 0.74
+	_update_sky()
+	world.clear_modes()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_capture("05-noche.png")
 	print("shots done, quitting")
 	await get_tree().create_timer(0.2).timeout
 	get_tree().quit()

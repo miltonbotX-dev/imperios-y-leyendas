@@ -11,6 +11,8 @@ var _tiles: Node2D
 var _highlight: Sprite2D
 var _buildings_root: Node2D
 var _building_nodes: Dictionary = {}
+var _decor: Node2D
+var _walkers: Node2D
 
 
 func _ready() -> void:
@@ -24,6 +26,15 @@ func _ready() -> void:
 	_buildings_root.name = "Buildings"
 	_buildings_root.y_sort_enabled = true
 	add_child(_buildings_root)
+	_decor = Node2D.new()
+	_decor.name = "Decor"
+	_decor.y_sort_enabled = true
+	add_child(_decor)
+	_walkers = Node2D.new()
+	_walkers.name = "Walkers"
+	_walkers.y_sort_enabled = true
+	add_child(_walkers)
+	_spawn_decor()
 	_highlight = Sprite2D.new()
 	_highlight.texture = load("res://assets/tile_highlight.png")
 	_highlight.visible = false
@@ -159,3 +170,55 @@ func rebuild() -> void:
 		_buildings_root.add_child(node)
 		_building_nodes[b["cell"]] = node
 	_update_highlight()
+
+
+func _spawn_decor() -> void:
+	for y in GameConfig.ROWS:
+		for x in GameConfig.COLS:
+			var c := Vector2i(x, y)
+			var pos: Vector2 = cell_to_local(c)
+			if GameState.is_blocked(c):
+				_add_prop("res://assets/prop_rock.png", pos + Vector2(randf_range(-8, 8), randf_range(-4, 4)))
+				if (x + y) % 2 == 0:
+					_add_prop("res://assets/prop_ichu.png", pos + Vector2(18, 6))
+			elif (x + y) % 5 == 0 and not GameState.has_building(c):
+				_add_prop("res://assets/prop_ichu.png", pos + Vector2(randf_range(-20, 20), 10))
+
+
+func _add_prop(path: String, pos: Vector2) -> void:
+	if not ResourceLoader.exists(path):
+		return
+	var spr := Sprite2D.new()
+	spr.texture = load(path)
+	spr.position = pos
+	spr.centered = true
+	spr.offset = Vector2(0, -10)
+	_decor.add_child(spr)
+
+
+func _refresh_walkers() -> void:
+	if _walkers == null:
+		return
+	for c in _walkers.get_children():
+		c.queue_free()
+	var villagers := clampi(int(GameState.population_cap() / 2), 1, 6)
+	# don't spawn during brand-new centro-only if pop is 2: show 1 villager
+	villagers = maxi(villagers, 1 if GameState.population_cap() >= 2 else 0)
+	for i in villagers:
+		var w = preload("res://scripts/walker.gd").new()
+		var start: Vector2 = cell_to_local(Vector2i(randi_range(2, 6), randi_range(2, 6)))
+		w.setup("villager", start, self, false)
+		_walkers.add_child(w)
+	var llamas := 0
+	for b in GameState.buildings:
+		if b["type"] == "corral":
+			var lv := int(b.get("level", 1))
+			if bool(b.get("constructing", false)) and int(b.get("pending_level", 1)) == 1:
+				continue
+			llamas += lv
+	llamas = mini(llamas, 8)
+	for i in llamas:
+		var w = preload("res://scripts/walker.gd").new()
+		var start: Vector2 = cell_to_local(Vector2i(randi_range(2, 6), randi_range(2, 6)))
+		w.setup("llama", start, self, i % 2 == 1)
+		_walkers.add_child(w)
