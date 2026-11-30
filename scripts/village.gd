@@ -23,6 +23,7 @@ func _ready() -> void:
 	camera.zoom = Vector2(0.85, 0.85)
 	_clamp_camera()
 	GameState.float_requested.connect(_on_float)
+	AudioManager.start_music()
 	if _shots_dir != "":
 		await _run_shots()
 

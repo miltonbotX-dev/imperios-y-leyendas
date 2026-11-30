@@ -10,6 +10,7 @@ var _build_labels: Dictionary = {}
 var _upgrade_btn: TextureButton
 var _cancel_btn: TextureButton
 var _reset_btn: TextureButton
+var _mute_btn: TextureButton
 var _cost_row: HBoxContainer
 var _quest_title: Label
 var _quest_desc: Label
@@ -67,6 +68,9 @@ func _build_ui() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_row.add_child(spacer)
+	_mute_btn = _icon_button("res://assets/ico_sound_on.png", 64)
+	_mute_btn.pressed.connect(_on_mute)
+	top_row.add_child(_mute_btn)
 	_reset_btn = _icon_button("res://assets/ico_reset.png", 64)
 	_reset_btn.pressed.connect(_on_reset)
 	top_row.add_child(_reset_btn)
@@ -356,6 +360,7 @@ func _refresh() -> void:
 	_cancel_btn.visible = world.build_type != "" or sel.x >= 0
 	_fill_cost_row()
 	_refresh_quest()
+	_refresh_mute()
 
 
 func _refresh_quest() -> void:
@@ -459,6 +464,7 @@ func _show_offline(report: Dictionary) -> void:
 
 
 func _on_build_pressed(typ: String) -> void:
+	AudioManager.play("ui")
 	if not GameState.is_unlocked(typ):
 		GameState.toast_requested.emit(GameState.unlock_hint(typ))
 		return
@@ -467,17 +473,20 @@ func _on_build_pressed(typ: String) -> void:
 
 
 func _on_upgrade() -> void:
+	AudioManager.play("ui")
 	if world.selected_cell.x >= 0:
 		GameState.upgrade(world.selected_cell)
 		_refresh()
 
 
 func _on_cancel() -> void:
+	AudioManager.play("ui")
 	world.clear_modes()
 	_refresh()
 
 
 func _on_reset() -> void:
+	AudioManager.play("ui")
 	if not _reset_armed:
 		_reset_armed = true
 		_reset_btn.modulate = Color(1.4, 0.6, 0.4)
@@ -492,3 +501,15 @@ func _on_reset() -> void:
 	GameState.reset_game()
 	world.clear_modes()
 	_refresh()
+
+
+func _refresh_mute() -> void:
+	if _mute_btn == null:
+		return
+	var path := "res://assets/ico_sound_off.png" if AudioManager.muted else "res://assets/ico_sound_on.png"
+	_mute_btn.texture_normal = load(path)
+
+
+func _on_mute() -> void:
+	AudioManager.toggle_mute()
+	_refresh_mute()

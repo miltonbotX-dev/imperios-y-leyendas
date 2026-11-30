@@ -6,6 +6,7 @@ signal quest_changed
 signal toast_requested(text: String)
 signal float_requested(cell: Vector2i, text: String, color: Color)
 signal offline_report(report: Dictionary)
+signal sfx_needed(kind: String)
 
 const SAVE_PATH := "user://save.json"
 const SAVE_PATH_LEGACY := "user://save_v01.json"
@@ -224,6 +225,7 @@ func place(type: String, cell: Vector2i) -> bool:
 	var reason := place_reason(type, cell)
 	if reason != "":
 		toast_requested.emit(reason)
+		sfx_needed.emit("alert")
 		return false
 	_pay(GameConfig.cost_for(type, 1))
 	buildings.append(_make_building(type, cell, 1, true))
@@ -231,6 +233,7 @@ func place(type: String, cell: Vector2i) -> bool:
 	hud_changed.emit()
 	save()
 	toast_requested.emit("Construyendo %s" % GameConfig.display_name(type))
+	sfx_needed.emit("build")
 	return true
 
 
@@ -262,6 +265,7 @@ func upgrade(cell: Vector2i) -> bool:
 	var reason := upgrade_reason(cell)
 	if reason != "":
 		toast_requested.emit(reason)
+		sfx_needed.emit("alert")
 		return false
 	var b := building_at(cell)
 	if b.is_empty():
@@ -277,6 +281,7 @@ func upgrade(cell: Vector2i) -> bool:
 	hud_changed.emit()
 	save()
 	toast_requested.emit("Mejorando a nivel %d" % next_lv)
+	sfx_needed.emit("upgrade")
 	return true
 
 
@@ -293,12 +298,14 @@ func collect(cell: Vector2i) -> int:
 	var space: int = storage_cap() - amount(produces)
 	if space <= 0:
 		toast_requested.emit("Qollqas llenas")
+		sfx_needed.emit("alert")
 		return 0
 	var got: int = mini(int(b["ready"]), space)
 	resources[produces] = amount(produces) + got
 	collected_total[produces] = int(collected_total.get(produces, 0)) + got
 	b["ready"] = int(b["ready"]) - got
 	float_requested.emit(cell, "+%d" % got, Color(0.85, 0.95, 0.6))
+	sfx_needed.emit("collect")
 	hud_changed.emit()
 	_check_quests()
 	save()
@@ -320,6 +327,7 @@ func tick(delta: float) -> void:
 				hud = true
 				float_requested.emit(b["cell"], "Listo", Color(0.95, 0.85, 0.45))
 				toast_requested.emit("%s nivel %d" % [GameConfig.display_name(b["type"]), int(b["level"])])
+				sfx_needed.emit("ready")
 		var typ: String = b["type"]
 		var produces: String = String(GameConfig.BUILDINGS[typ]["produces"])
 		if produces == "" or bool(b.get("constructing", false)):
@@ -389,6 +397,7 @@ func _check_quests() -> void:
 		quests_done.append(id)
 		_grant(q.get("reward", {}), GameConfig.START_CELL)
 		toast_requested.emit("Objetivo: %s" % q["title"])
+		sfx_needed.emit("quest")
 		changed = true
 		break
 	if changed:

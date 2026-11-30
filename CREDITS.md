@@ -21,3 +21,7 @@ Los numeros del HUD usan la fuente predeterminada de Godot.
 ## Investigacion de inspiracion (no assets)
 
 Ver `/workspace/imperio-andino/concepto.md` para las fuentes consultadas sobre arquitectura andina y leyendas. El imperio del juego es de ficcion.
+
+## Audio
+
+Toda la musica y los efectos de v0.3 fueron generados de forma procedural para este proyecto (melodia pentatonica de sabor andino, tipo quena y charango sintetizados). No se usaron muestras de otros juegos ni de bibliotecas con restriccion comercial.

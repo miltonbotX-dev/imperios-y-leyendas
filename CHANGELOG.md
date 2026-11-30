@@ -1,5 +1,11 @@
 # Registro de versiones — Imperios y Leyendas
 
+## v0.3.0 — Audio
+
+- Musica de fondo en bucle, de sabor andino (pentatonica, quena y charango sintetizados).
+- Efectos al construir, recoger, mejorar, completar una obra, lograr un objetivo, tocar la interfaz o recibir un aviso.
+- Boton para silenciar (se recuerda al volver a abrir el juego).
+
 ## v0.2.0 — Logica y objetivos
 
 - Centro del ayllu (unico, niveles 1-5) que desbloquea edificios: vivienda y anden (1), qollqa (2), cantera (3), corral (4).

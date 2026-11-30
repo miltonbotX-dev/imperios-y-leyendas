@@ -2,7 +2,7 @@ extends Node
 ## Single source of truth for the public name. Also set in project.godot and the Android export preset.
 
 const GAME_NAME := "Imperios y Leyendas"
-const GAME_VERSION := "0.2.0"
+const GAME_VERSION := "0.3.0"
 const PACKAGE_NAME := "dev.miltonbotx.imperiosyleyendas"
 
 const COLS := 9
