@@ -31,6 +31,16 @@ var _set_sfx_btn: Button
 var _train_btns: Dictionary = {}
 var _ofrenda_btn: TextureButton
 var _mission_btns: Dictionary = {}
+var _build_wraps: Dictionary = {}
+var _travel_btn: TextureButton
+var _supay_btn: TextureButton
+var _event_panel: Panel
+var _event_title: Label
+var _event_body: Label
+var _event_art: TextureRect
+var _event_a: Button
+var _event_b: Button
+var _event_kind := ""
 var _raid_banner: Panel
 var _raid_banner_lab: Label
 var _raid_panel: Panel
@@ -54,6 +64,8 @@ func _ready() -> void:
 	GameState.raid_updated.connect(_on_raid_updated)
 	GameState.muqui_event.connect(_show_muqui)
 	GameState.mission_changed.connect(_refresh)
+	GameState.region_changed.connect(_refresh)
+	GameState.world_event.connect(_show_world_event)
 	world.selection_changed.connect(_refresh)
 	_refresh()
 	var pending: Dictionary = GameState.pending_offline
@@ -94,6 +106,9 @@ func _build_ui() -> void:
 	_bestiary_btn = _icon_button("res://assets/ico_bestiary.png", 64)
 	_bestiary_btn.pressed.connect(_toggle_bestiary)
 	top_row.add_child(_bestiary_btn)
+	_travel_btn = _icon_button("res://assets/ico_selva.png", 64)
+	_travel_btn.pressed.connect(_on_travel)
+	top_row.add_child(_travel_btn)
 	_mute_btn = _icon_button("res://assets/ico_sound_on.png", 64)
 	_mute_btn.pressed.connect(_on_mute)
 	top_row.add_child(_mute_btn)
@@ -202,7 +217,13 @@ func _build_ui() -> void:
 	col.add_child(row)
 	var builds := row
 
+	var types: Array = []
 	for typ in GameConfig.BUILD_ORDER:
+		types.append(typ)
+	for typ in GameConfig.SELVA_BUILD_ORDER:
+		if typ not in types:
+			types.append(typ)
+	for typ in types:
 		var wrap := VBoxContainer.new()
 		wrap.add_theme_constant_override("separation", 0)
 		wrap.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -231,6 +252,7 @@ func _build_ui() -> void:
 		_build_buttons[typ] = btn
 		_build_locks[typ] = lock
 		_build_labels[typ] = lab
+		_build_wraps[typ] = wrap
 
 	row.add_child(_vsep())
 	for ukind in GameConfig.UNIT_ORDER:
@@ -256,6 +278,11 @@ func _build_ui() -> void:
 		mbtn.visible = false
 		row.add_child(mbtn)
 		_mission_btns[mid] = mbtn
+	_supay_btn = _icon_button("res://assets/ico_raid.png", 56)
+	_supay_btn.pressed.connect(_on_supay)
+	_supay_btn.visible = false
+	_supay_btn.tooltip_text = "Socavón"
+	row.add_child(_supay_btn)
 	_upgrade_btn = _icon_button("res://assets/ico_upgrade.png", 64)
 	_upgrade_btn.pressed.connect(_on_upgrade)
 	row.add_child(_upgrade_btn)
@@ -269,6 +296,7 @@ func _build_ui() -> void:
 	_build_muqui_panel()
 	_build_bestiary_panel()
 	_build_settings_panel()
+	_build_event_panel()
 
 
 func _build_offline_panel() -> void:
@@ -403,7 +431,10 @@ func _refresh() -> void:
 	if _army_label != null:
 		_army_label.text = "%d/%d" % [GameState.unit_count(), GameState.unit_cap()]
 
+	var allowed: Array = GameConfig.build_order_for(GameState.current_region)
 	for typ in _build_buttons:
+		if typ in _build_wraps:
+			_build_wraps[typ].visible = typ in allowed
 		var btn: TextureButton = _build_buttons[typ]
 		var unlocked: bool = GameState.is_unlocked(typ)
 		var already_unique := GameConfig.is_unique(typ) and GameState.count_type(typ, 1, false) >= 1
@@ -452,6 +483,14 @@ func _refresh() -> void:
 		var cb := GameState.building_at(sel)
 		if not cb.is_empty() and cb["type"] == "camino":
 			_upgrade_btn.visible = false
+	if _supay_btn != null:
+		var show_supay := false
+		if sel.x >= 0:
+			var sb2 := GameState.building_at(sel)
+			if not sb2.is_empty() and sb2["type"] == "cantera":
+				show_supay = GameState.can_meet_supay()
+		_supay_btn.visible = show_supay
+	_refresh_travel()
 	_fill_cost_row()
 	_refresh_quest()
 	_refresh_mute()
@@ -917,6 +956,8 @@ func hide_legend_modals() -> void:
 		_raid_banner.visible = false
 	if _settings_panel:
 		_settings_panel.visible = false
+	if _event_panel:
+		_event_panel.visible = false
 
 
 func _fill_bestiary() -> void:
@@ -1037,4 +1078,111 @@ func open_settings() -> void:
 func _on_mission(mid: String) -> void:
 	AudioManager.play("ui")
 	GameState.start_mission(mid)
+	_refresh()
+
+
+func _refresh_travel() -> void:
+	if _travel_btn == null:
+		return
+	_travel_btn.visible = true
+	_travel_btn.modulate = Color.WHITE if GameState.selva_unlocked or GameState.current_region == "selva" else _dim
+	var path := "res://assets/ico_sierra.png" if GameState.current_region == "selva" else "res://assets/ico_selva.png"
+	if ResourceLoader.exists(path):
+		_travel_btn.texture_normal = load(path)
+
+
+func _on_travel() -> void:
+	AudioManager.play("ui")
+	GameState.toggle_region()
+	_refresh()
+
+
+func _on_supay() -> void:
+	AudioManager.play("ui")
+	_show_world_event("supay")
+
+
+func _build_event_panel() -> void:
+	_event_panel = _modal_panel("WorldEventPanel", 540, 340)
+	var col := _modal_col(_event_panel)
+	_event_title = Label.new()
+	_event_title.add_theme_font_size_override("font_size", 22)
+	_event_title.add_theme_color_override("font_color", Color(0.96, 0.91, 0.8))
+	_event_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(_event_title)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	col.add_child(row)
+	_event_art = TextureRect.new()
+	_event_art.custom_minimum_size = Vector2(150, 150)
+	_event_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_event_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	row.add_child(_event_art)
+	_event_body = Label.new()
+	_event_body.add_theme_font_size_override("font_size", 15)
+	_event_body.add_theme_color_override("font_color", Color(0.88, 0.82, 0.7))
+	_event_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_event_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(_event_body)
+	var actions := HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("separation", 14)
+	col.add_child(actions)
+	_event_a = _text_button("A", 220)
+	_event_a.pressed.connect(_on_event_a)
+	actions.add_child(_event_a)
+	_event_b = _text_button("B", 220)
+	_event_b.pressed.connect(_on_event_b)
+	actions.add_child(_event_b)
+
+
+func _show_world_event(kind: String) -> void:
+	_event_kind = kind
+	var art := "res://assets/leg_%s.png" % kind
+	if ResourceLoader.exists(art):
+		_event_art.texture = load(art)
+	if kind == "yacumama":
+		_event_title.text = "La Yacumama en el río"
+		_event_body.text = "La madre del agua se asoma en la orilla. Puedes honrarla con 6 de comida, o seguir pescando y asumir que el río crezca."
+		_event_a.text = "Honrar el río"
+		_event_b.text = "Seguir pescando"
+	elif kind == "chullachaqui":
+		_event_title.text = "El Chullachaqui"
+		_event_body.text = "Alguien conocido te llama entre los árboles, pero sus pies no coinciden. Puedes quedarte en el camino o seguir la voz."
+		_event_a.text = "Quedarse en el camino"
+		_event_b.text = "Seguir la voz"
+	elif kind == "supay":
+		_event_title.text = "El mundo de adentro"
+		_event_body.text = "En el socavón se siente un señor del adentro, no un diablo de cuento. Puedes ofrecer un pacto (12 piedra y 8 comida) o bajar a la prueba."
+		_event_a.text = "Honrar el pacto"
+		_event_b.text = "Descender"
+	else:
+		return
+	_event_panel.visible = true
+
+
+func _on_event_a() -> void:
+	AudioManager.play("ui")
+	if _event_kind == "yacumama":
+		GameState.yacumama_honor()
+	elif _event_kind == "chullachaqui":
+		GameState.chulla_stay()
+	elif _event_kind == "supay":
+		GameState.begin_supay_pact()
+	_event_panel.visible = false
+	_refresh()
+
+
+func _on_event_b() -> void:
+	AudioManager.play("ui")
+	if _event_kind == "yacumama":
+		GameState.yacumama_refuse()
+	elif _event_kind == "chullachaqui":
+		GameState.chulla_follow()
+	elif _event_kind == "supay":
+		_event_panel.visible = false
+		GameState.begin_supay_fight()
+		_refresh()
+		return
+	_event_panel.visible = false
 	_refresh()

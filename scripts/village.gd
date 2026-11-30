@@ -300,6 +300,33 @@ func _run_shots() -> void:
 	await RenderingServer.frame_post_draw
 	_capture("11-tambo.png")
 	world.clear_modes()
+	if hud.has_method("hide_legend_modals"):
+		hud.hide_legend_modals()
+	GameState.force_selva_for_shots()
+	world.rebuild()
+	var sc: Vector2 = world.cell_to_local(GameConfig.SELVA_START)
+	camera.position = sc
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_capture("12-selva.png")
+	GameState.force_event_for_shots("yacumama")
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_capture("13-yacumama.png")
+	if hud.has_method("hide_legend_modals"):
+		hud.hide_legend_modals()
+	GameState.force_event_for_shots("chullachaqui")
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_capture("14-chullachaqui.png")
+	if hud.has_method("hide_legend_modals"):
+		hud.hide_legend_modals()
+	GameState.force_event_for_shots("supay")
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_capture("15-supay.png")
+	if hud.has_method("hide_legend_modals"):
+		hud.hide_legend_modals()
 	print("shots done, quitting")
 	await get_tree().create_timer(0.2).timeout
 	get_tree().quit()

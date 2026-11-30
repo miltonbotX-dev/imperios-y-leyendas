@@ -11,15 +11,17 @@ signal raid_updated
 signal muqui_event
 signal bestiary_changed
 signal mission_changed
+signal region_changed
+signal world_event(kind: String)
 
 const SAVE_PATH := "user://save.json"
 const SAVE_PATH_LEGACY := "user://save_v01.json"
-const SAVE_VERSION := 4
+const SAVE_VERSION := 5
 
 var resources: Dictionary = {}
 var buildings: Array = []
 var quests_done: Array = []
-var collected_total: Dictionary = {"comida": 0, "piedra": 0, "lana": 0}
+var collected_total: Dictionary = {"comida": 0, "piedra": 0, "lana": 0, "madera": 0}
 var last_save_unix: int = 0
 var pending_offline: Dictionary = {}
 
@@ -45,6 +47,18 @@ var raids_ready := false
 var missions: Array = []
 var missions_done: int = 0
 var _connected: Dictionary = {}
+var _connected_selva: Dictionary = {}
+var current_region := "sierra"
+var selva_unlocked := false
+var selva_visited := false
+var selva_time := 0.0
+var yacumama_seen := false
+var chulla_seen := false
+var supay_done := false
+var yacumama_pending := false
+var chulla_pending := false
+var yacumama_cd := 0.0
+var chulla_cd := 0.0
 
 
 func _is_shot_mode() -> bool:
@@ -63,7 +77,7 @@ func _ready() -> void:
 
 func new_game() -> void:
 	resources = GameConfig.START_RESOURCES.duplicate()
-	collected_total = {"comida": 0, "piedra": 0, "lana": 0}
+	collected_total = {"comida": 0, "piedra": 0, "lana": 0, "madera": 0}
 	quests_done = []
 	pending_offline = {}
 	buildings = [_make_building("centro", GameConfig.START_CELL, 1, false)]
@@ -87,6 +101,7 @@ func _make_building(type: String, cell: Vector2i, level: int, constructing: bool
 	return {
 		"type": type,
 		"cell": cell,
+		"region": current_region,
 		"level": 1 if constructing and level == 1 else level,
 		"pending_level": level,
 		"constructing": constructing,
@@ -179,7 +194,7 @@ func _grant(reward: Dictionary, cell: Vector2i = GameConfig.START_CELL) -> void:
 
 func building_at(cell: Vector2i) -> Dictionary:
 	for b in buildings:
-		if b["cell"] == cell:
+		if b["cell"] == cell and String(b.get("region", "sierra")) == current_region:
 			return b
 	return {}
 
@@ -210,14 +225,25 @@ func count_type(type: String, min_level: int = 1, completed_only: bool = true) -
 func is_blocked(cell: Vector2i) -> bool:
 	if cell.x < 0 or cell.y < 0 or cell.x >= GameConfig.COLS or cell.y >= GameConfig.ROWS:
 		return true
+	if current_region == "selva":
+		if GameConfig.is_river_cell(cell):
+			return true
 	return cell in GameConfig.BLOCKED_CELLS
 
 
 func is_unlocked(type: String) -> bool:
+	if GameConfig.is_selva_type(type):
+		return selva_unlocked
+	if current_region == "selva" and type == "camino":
+		return selva_unlocked
+	if current_region == "selva" and not GameConfig.is_selva_type(type) and type != "camino":
+		return false
 	return centro_level() >= GameConfig.unlock_centro_level(type)
 
 
 func unlock_hint(type: String) -> String:
+	if GameConfig.is_selva_type(type) and not selva_unlocked:
+		return "Abre la ceja de selva"
 	var need := GameConfig.unlock_centro_level(type)
 	if centro_level() >= need:
 		return ""
@@ -236,6 +262,12 @@ func place_reason(type: String, cell: Vector2i) -> String:
 		return "No se puede construir aquí"
 	if GameConfig.is_unique(type) and _has_unique(type):
 		return "Solo hay un %s" % GameConfig.display_name(type)
+	if GameConfig.is_selva_type(type) and current_region != "selva":
+		return "Solo en la ceja de selva"
+	if current_region == "selva" and not GameConfig.is_selva_type(type) and type != "camino":
+		return "Eso se construye en la sierra"
+	if type == "orilla" and not _adjacent_to_river(cell):
+		return "La orilla nace junto al río"
 	if not is_unlocked(type):
 		return unlock_hint(type)
 	if not can_afford(GameConfig.cost_for(type, 1)):
@@ -338,6 +370,10 @@ func collect(cell: Vector2i) -> int:
 	sfx_needed.emit("collect")
 	if typ == "cantera":
 		_maybe_muqui()
+	if typ == "orilla":
+		_maybe_yacumama()
+	if typ == "chacra":
+		_maybe_chulla()
 	hud_changed.emit()
 	_check_quests()
 	save()
@@ -376,6 +412,8 @@ func tick(delta: float) -> void:
 			hud = true
 	var legends := _tick_legends(delta)
 	var mission_tick := _tick_missions(delta)
+	_tick_region(delta)
+	_maybe_unlock_selva()
 	if structure:
 		_recompute_network()
 		_check_quests()
@@ -434,6 +472,18 @@ func _quest_satisfied(id: String) -> bool:
 			return count_type("tambo") >= 1
 		"chaski1":
 			return missions_done >= 1
+		"selva1":
+			return selva_visited
+		"chacra1":
+			return count_type("chacra") >= 1
+		"orilla1":
+			return count_type("orilla") >= 1
+		"yacumama1":
+			return yacumama_seen
+		"chulla1":
+			return chulla_seen
+		"supay1":
+			return supay_done
 		_:
 			return false
 
@@ -580,10 +630,18 @@ func save() -> void:
 		"play_time": play_time,
 		"missions": missions.duplicate(true),
 		"missions_done": missions_done,
+		"current_region": current_region,
+		"selva_unlocked": selva_unlocked,
+		"selva_visited": selva_visited,
+		"selva_time": selva_time,
+		"yacumama_seen": yacumama_seen,
+		"chulla_seen": chulla_seen,
+		"supay_done": supay_done,
 	}
 	for b in buildings:
 		data["buildings"].append({
 			"type": b["type"],
+			"region": String(b.get("region", "sierra")),
 			"x": int(b["cell"].x),
 			"y": int(b["cell"].y),
 			"level": int(b["level"]),
@@ -617,11 +675,11 @@ func _load_from_disk() -> bool:
 	var ver := int(data.get("version", 0))
 	if ver < 1 or ver > SAVE_VERSION:
 		return false
-	resources = {"comida": 0, "piedra": 0, "lana": 0}
+	resources = {"comida": 0, "piedra": 0, "lana": 0, "madera": 0}
 	var src: Dictionary = data.get("resources", {})
 	for k in resources:
 		resources[k] = int(src.get(k, 0))
-	collected_total = {"comida": 0, "piedra": 0, "lana": 0}
+	collected_total = {"comida": 0, "piedra": 0, "lana": 0, "madera": 0}
 	var col: Dictionary = data.get("collected_total", {})
 	for k in collected_total:
 		collected_total[k] = int(col.get(k, 0))
@@ -638,6 +696,7 @@ func _load_from_disk() -> bool:
 			typ = "anden"
 		buildings.append({
 			"type": typ,
+			"region": String(item.get("region", "sierra")),
 			"cell": Vector2i(int(item.get("x", 0)), int(item.get("y", 0))),
 			"level": clampi(int(item.get("level", 1)), 1, GameConfig.max_level(typ) if GameConfig.BUILDINGS.has(typ) else 3),
 			"pending_level": int(item.get("pending_level", item.get("level", 1))),
@@ -652,6 +711,7 @@ func _load_from_disk() -> bool:
 	_migrate_from_v1(ver)
 	_load_legends(data)
 	_load_missions(data)
+	_load_region(data)
 	_recompute_network()
 	_backfill_quests()
 	state_changed.emit()
@@ -702,8 +762,9 @@ func _backfill_quests() -> void:
 
 func load_demo_village() -> void:
 	_reset_legends()
-	resources = {"comida": 48, "piedra": 36, "lana": 22}
-	collected_total = {"comida": 20, "piedra": 12, "lana": 6}
+	current_region = "sierra"
+	resources = {"comida": 48, "piedra": 36, "lana": 22, "madera": 10}
+	collected_total = {"comida": 20, "piedra": 12, "lana": 6, "madera": 0}
 	quests_done = ["anden1", "collect_comida", "vivienda1", "centro2", "qollqa1", "cantera_gate", "cantera1", "corral_gate"]
 	pending_offline = {}
 	buildings = [
@@ -770,6 +831,18 @@ func _reset_legends() -> void:
 	missions = []
 	missions_done = 0
 	_connected = {}
+	_connected_selva = {}
+	current_region = "sierra"
+	selva_unlocked = false
+	selva_visited = false
+	selva_time = 0.0
+	yacumama_seen = false
+	chulla_seen = false
+	supay_done = false
+	yacumama_pending = false
+	chulla_pending = false
+	yacumama_cd = 0.0
+	chulla_cd = 0.0
 
 
 func _load_legends(data: Dictionary) -> void:
@@ -1086,6 +1159,7 @@ func resolve_raid() -> void:
 		_grant(GameConfig.raid_reward_for(kind), GameConfig.START_CELL)
 		toast_requested.emit("El ayllu resiste al %s" % GameConfig.display_name(kind))
 		sfx_needed.emit("quest")
+		_mark_supay_if_needed(kind, true)
 	else:
 		for k in GameConfig.RESOURCE_ORDER:
 			var take: int = mini(maxi(int(amount(k) * 0.2), 3), amount(k))
@@ -1093,6 +1167,7 @@ func resolve_raid() -> void:
 				resources[k] = amount(k) - take
 		toast_requested.emit("El %s se llevó parte de la cosecha" % GameConfig.display_name(kind))
 		sfx_needed.emit("alert")
+		_mark_supay_if_needed(kind, false)
 	_check_quests()
 	hud_changed.emit()
 	raid_updated.emit()
@@ -1130,38 +1205,48 @@ func _load_missions(data: Dictionary) -> void:
 		})
 
 
-func _recompute_network() -> void:
-	_connected = {}
+func _flood_region(region: String) -> Dictionary:
 	var occ: Dictionary = {}
-	var start := GameConfig.START_CELL
+	var start := GameConfig.START_CELL if region == "sierra" else GameConfig.SELVA_START
 	for b in buildings:
+		if String(b.get("region", "sierra")) != region:
+			continue
 		if _effective_level(b) <= 0 and String(b["type"]) != "camino":
-			# a first-level construction is already a node if it's a camino being laid, or skip unfinished
 			if bool(b.get("constructing", false)) and int(b.get("pending_level", 1)) == 1:
 				if String(b["type"]) == "camino":
 					occ[b["cell"]] = true
 				continue
 		occ[b["cell"]] = true
-		if String(b["type"]) == "centro":
+		if String(b["type"]) == "centro" or String(b["type"]) == "claro":
 			start = b["cell"]
+	var net: Dictionary = {}
 	if not occ.has(start):
-		return
+		return net
 	var q: Array = [start]
-	_connected[start] = true
+	net[start] = true
 	var i := 0
 	while i < q.size():
 		var c: Vector2i = q[i]
 		i += 1
 		for n in [Vector2i(c.x + 1, c.y), Vector2i(c.x - 1, c.y), Vector2i(c.x, c.y + 1), Vector2i(c.x, c.y - 1)]:
-			if occ.has(n) and not _connected.has(n):
-				_connected[n] = true
+			if occ.has(n) and not net.has(n):
+				net[n] = true
 				q.append(n)
+	return net
 
 
-func cell_on_road(cell: Vector2i) -> bool:
-	if _connected.is_empty():
+func _recompute_network() -> void:
+	_connected = _flood_region("sierra")
+	_connected_selva = _flood_region("selva")
+
+
+func cell_on_road(cell: Vector2i, region: String = "") -> bool:
+	var r := region if region != "" else current_region
+	var net: Dictionary = _connected_selva if r == "selva" else _connected
+	if net.is_empty() and _connected.is_empty() and _connected_selva.is_empty():
 		_recompute_network()
-	return _connected.has(cell)
+		net = _connected_selva if r == "selva" else _connected
+	return net.has(cell)
 
 
 func road_count() -> int:
@@ -1177,7 +1262,7 @@ func connected_count() -> int:
 func _period_for_building(b: Dictionary) -> float:
 	var typ: String = b["type"]
 	var p := GameConfig.period_for(typ, int(b["level"]))
-	if p > 0.0 and cell_on_road(b["cell"]):
+	if p > 0.0 and cell_on_road(b["cell"], String(b.get("region", "sierra"))):
 		p *= 0.8
 	return p
 
@@ -1283,4 +1368,293 @@ func force_mission_for_shots() -> void:
 			"reward": {"comida": 6, "piedra": 6},
 		})
 	mission_changed.emit()
+	hud_changed.emit()
+
+
+func _adjacent_to_river(cell: Vector2i) -> bool:
+	for n in [Vector2i(cell.x + 1, cell.y), Vector2i(cell.x - 1, cell.y), Vector2i(cell.x, cell.y + 1), Vector2i(cell.x, cell.y - 1)]:
+		if GameConfig.is_river_cell(n):
+			return true
+	return false
+
+
+func _load_region(data: Dictionary) -> void:
+	current_region = String(data.get("current_region", "sierra"))
+	if current_region != "selva":
+		current_region = "sierra"
+	selva_unlocked = bool(data.get("selva_unlocked", false))
+	selva_visited = bool(data.get("selva_visited", false))
+	selva_time = float(data.get("selva_time", 0.0))
+	yacumama_seen = bool(data.get("yacumama_seen", false))
+	chulla_seen = bool(data.get("chulla_seen", false))
+	supay_done = bool(data.get("supay_done", false))
+	if selva_unlocked:
+		_ensure_claro()
+
+
+func _maybe_unlock_selva() -> void:
+	if selva_unlocked:
+		return
+	if _is_shot_mode():
+		return
+	if centro_level() >= 5 and has_tambo():
+		selva_unlocked = true
+		_ensure_claro()
+		toast_requested.emit("Se abre el camino a la ceja de selva")
+		sfx_needed.emit("quest")
+		hud_changed.emit()
+		save()
+
+
+func _ensure_claro() -> void:
+	for b in buildings:
+		if b["type"] == "claro":
+			return
+	var prev := current_region
+	current_region = "selva"
+	buildings.append(_make_building("claro", GameConfig.SELVA_START, 1, false))
+	current_region = prev
+	_recompute_network()
+
+
+func can_travel(to: String) -> bool:
+	if to == current_region:
+		return false
+	if to == "selva":
+		return selva_unlocked
+	return true
+
+
+func travel(to: String) -> bool:
+	if to != "sierra" and to != "selva":
+		return false
+	if to == current_region:
+		return false
+	if to == "selva" and not selva_unlocked:
+		_maybe_unlock_selva()
+		if not selva_unlocked:
+			toast_requested.emit("Primero un tambo y el centro en nivel 5")
+			sfx_needed.emit("alert")
+			return false
+	current_region = to
+	if to == "selva":
+		selva_visited = true
+		_ensure_claro()
+	_recompute_network()
+	_check_quests()
+	state_changed.emit()
+	hud_changed.emit()
+	quest_changed.emit()
+	region_changed.emit()
+	if to == "selva":
+		toast_requested.emit("Llegaste a la ceja de selva")
+	else:
+		toast_requested.emit("De vuelta a la sierra")
+	sfx_needed.emit("collect")
+	save()
+	return true
+
+
+func toggle_region() -> void:
+	if current_region == "sierra":
+		travel("selva")
+	else:
+		travel("sierra")
+
+
+func _tick_region(delta: float) -> void:
+	if yacumama_cd > 0.0:
+		yacumama_cd = maxf(yacumama_cd - delta, 0.0)
+	if chulla_cd > 0.0:
+		chulla_cd = maxf(chulla_cd - delta, 0.0)
+	if current_region != "selva" or _is_shot_mode():
+		return
+	selva_time += delta
+	if not chulla_seen and not chulla_pending and selva_time >= 22.0 and chulla_cd <= 0.0:
+		_begin_chulla()
+
+
+func _maybe_yacumama() -> void:
+	if _is_shot_mode() or yacumama_pending or yacumama_cd > 0.0:
+		return
+	if randf() > 0.32:
+		return
+	yacumama_pending = true
+	yacumama_cd = 110.0
+	yacumama_seen = true
+	unlock_legend("yacumama")
+	sfx_needed.emit("alert")
+	world_event.emit("yacumama")
+	_check_quests()
+
+
+func yacumama_honor() -> void:
+	if not yacumama_pending:
+		return
+	yacumama_pending = false
+	var cost := {"comida": 6}
+	if can_afford(cost):
+		_pay(cost)
+		_grant({"comida": 12, "madera": 6}, GameConfig.SELVA_START)
+		toast_requested.emit("El río da pesca")
+		sfx_needed.emit("quest")
+	else:
+		toast_requested.emit("No hay ofrenda para el río")
+		sfx_needed.emit("alert")
+	hud_changed.emit()
+	save()
+
+
+func yacumama_refuse() -> void:
+	if not yacumama_pending:
+		return
+	yacumama_pending = false
+	if randf() < 0.45:
+		_grant({"comida": 5}, GameConfig.SELVA_START)
+		toast_requested.emit("El río calla, por ahora")
+	else:
+		var lost: int = mini(8, amount("comida"))
+		if lost > 0:
+			resources["comida"] = amount("comida") - lost
+			toast_requested.emit("El agua crece (-%d Comida)" % lost)
+		for b in buildings:
+			if b["type"] == "orilla":
+				b["ready"] = 0
+				b["progress"] = 0.0
+		sfx_needed.emit("alert")
+	hud_changed.emit()
+	save()
+
+
+func _maybe_chulla() -> void:
+	if _is_shot_mode() or chulla_pending or chulla_seen:
+		return
+	if chulla_cd > 0.0 or randf() > 0.35:
+		return
+	_begin_chulla()
+
+
+func _begin_chulla() -> void:
+	chulla_pending = true
+	chulla_cd = 140.0
+	chulla_seen = true
+	unlock_legend("chullachaqui")
+	sfx_needed.emit("alert")
+	world_event.emit("chullachaqui")
+	_check_quests()
+
+
+func chulla_stay() -> void:
+	if not chulla_pending:
+		return
+	chulla_pending = false
+	_grant({"madera": 6}, GameConfig.SELVA_START)
+	toast_requested.emit("Reconociste el camino")
+	sfx_needed.emit("quest")
+	hud_changed.emit()
+	save()
+
+
+func chulla_follow() -> void:
+	if not chulla_pending:
+		return
+	chulla_pending = false
+	var lost: int = mini(8, amount("comida"))
+	if lost > 0:
+		resources["comida"] = amount("comida") - lost
+	toast_requested.emit("El monte te extravía un rato")
+	sfx_needed.emit("alert")
+	if mission_active():
+		var m: Dictionary = missions[0]
+		m["left"] = float(m.get("left", 0.0)) + 12.0
+	hud_changed.emit()
+	save()
+
+
+func can_meet_supay() -> bool:
+	if supay_done:
+		return false
+	return centro_level() >= 5 and count_type("cantera") >= 1 and (is_legend_unlocked("muqui") or yacumama_seen)
+
+
+func begin_supay_pact() -> void:
+	var cost := {"piedra": 12, "comida": 8}
+	if not can_afford(cost):
+		toast_requested.emit("Faltan recursos para el pacto")
+		sfx_needed.emit("alert")
+		return
+	_pay(cost)
+	supay_done = true
+	unlock_legend("supay")
+	_grant({"piedra": 16, "madera": 8}, GameConfig.START_CELL)
+	toast_requested.emit("El señor de adentro acepta el pacto")
+	sfx_needed.emit("quest")
+	_check_quests()
+	hud_changed.emit()
+	save()
+
+
+func begin_supay_fight() -> void:
+	unlock_legend("supay")
+	raid_kind = "supay"
+	raid_phase = "battle"
+	raid_power = GameConfig.raid_power_for("supay", raid_wave)
+	raid_taps = 0
+	raid_elapsed = 0.0
+	toast_requested.emit("Prueba del Supay")
+	sfx_needed.emit("alert")
+	raid_updated.emit()
+
+
+# mark supay done when a supay raid resolves as win — hook in resolve_raid
+func _mark_supay_if_needed(kind: String, won: bool) -> void:
+	if kind == "supay":
+		supay_done = true
+		unlock_legend("supay")
+		_check_quests()
+
+
+func force_selva_for_shots() -> void:
+	selva_unlocked = true
+	_ensure_claro()
+	# place a modest camp if missing
+	current_region = "selva"
+	if count_type("chacra") == 0:
+		buildings.append(_make_building("chacra", Vector2i(5, 3), 1, false))
+	if count_type("orilla") == 0:
+		var placed := false
+		for y in GameConfig.ROWS:
+			for x in GameConfig.COLS:
+				var c := Vector2i(x, y)
+				if is_blocked(c) or has_building(c):
+					continue
+				if _adjacent_to_river(c):
+					buildings.append(_make_building("orilla", c, 1, false))
+					placed = true
+					break
+			if placed:
+				break
+	selva_visited = true
+	_recompute_network()
+	state_changed.emit()
+	hud_changed.emit()
+	quest_changed.emit()
+	region_changed.emit()
+
+
+func force_event_for_shots(kind: String) -> void:
+	if kind == "yacumama":
+		yacumama_pending = true
+		yacumama_seen = true
+		unlock_legend("yacumama")
+		world_event.emit("yacumama")
+	elif kind == "chullachaqui":
+		chulla_pending = true
+		chulla_seen = true
+		unlock_legend("chullachaqui")
+		world_event.emit("chullachaqui")
+	elif kind == "supay":
+		unlock_legend("supay")
+		world_event.emit("supay")
+	_check_quests()
 	hud_changed.emit()

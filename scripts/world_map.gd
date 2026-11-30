@@ -13,6 +13,7 @@ var _buildings_root: Node2D
 var _building_nodes: Dictionary = {}
 var _decor: Node2D
 var _walkers: Node2D
+var _bg: Sprite2D
 
 
 func _ready() -> void:
@@ -46,25 +47,38 @@ func _ready() -> void:
 
 
 func _build_background() -> void:
-	var bg := Sprite2D.new()
-	bg.texture = load("res://assets/bg_valley.png")
-	bg.centered = true
-	bg.position = cell_to_local(Vector2i(4, 5)) + Vector2(0, -80)
-	bg.z_index = -20
-	bg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	# Scale so the painted slope sits behind the grid.
-	bg.scale = Vector2(1.15, 1.15)
-	add_child(bg)
+	_bg = Sprite2D.new()
+	_bg.centered = true
+	_bg.position = cell_to_local(Vector2i(4, 5)) + Vector2(0, -80)
+	_bg.z_index = -20
+	_bg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_bg.scale = Vector2(1.15, 1.15)
+	add_child(_bg)
+	_refresh_background()
+
+
+func _refresh_background() -> void:
+	if _bg == null:
+		return
+	var path := "res://assets/bg_selva.png" if GameState.current_region == "selva" else "res://assets/bg_valley.png"
+	if ResourceLoader.exists(path):
+		_bg.texture = load(path)
 
 
 func _build_tiles() -> void:
+	for child in _tiles.get_children():
+		child.queue_free()
+	var selva := GameState.current_region == "selva"
 	for y in GameConfig.ROWS:
 		for x in GameConfig.COLS:
 			var c := Vector2i(x, y)
 			var spr := Sprite2D.new()
-			var blocked := GameState.is_blocked(c)
-			if blocked:
+			if selva and GameConfig.is_river_cell(c):
+				spr.texture = load("res://assets/tile_river.png")
+			elif GameState.is_blocked(c):
 				spr.texture = load("res://assets/tile_blocked.png")
+			elif selva:
+				spr.texture = load("res://assets/tile_selva.png" if (x + y) % 2 == 0 else "res://assets/tile_selva_alt.png")
 			elif (x + y) % 2 == 0:
 				spr.texture = load("res://assets/tile_plot.png")
 			else:
@@ -171,12 +185,16 @@ func rebuild() -> void:
 		child.queue_free()
 	_building_nodes.clear()
 	for b in GameState.buildings:
+		if String(b.get("region", "sierra")) != GameState.current_region:
+			continue
 		var node := preload("res://scripts/building_node.gd").new()
 		node.setup(b)
 		node.position = cell_to_local(b["cell"])
 		_buildings_root.add_child(node)
 		_building_nodes[b["cell"]] = node
 	_update_highlight()
+	_refresh_background()
+	_build_tiles()
 	_refresh_walkers()
 
 

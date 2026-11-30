@@ -1,5 +1,12 @@
 # Registro de versiones — Imperios y Leyendas
 
+## v0.8.0 — Ceja de selva y leyendas del río
+
+- Segunda región: la ceja de selva, se abre con el centro en nivel 5 y un tambo. Se viaja con el botón de la barra superior.
+- Recurso nuevo: madera. Edificios de la selva: claro (campamento), chacra (madera) y orilla junto al río (comida).
+- Encuentro de la Yacumama en la orilla, del Chullachaqui en el monte, y del Supay en el socavón (pacto o prueba), con relatos respetuosos en el bestiario.
+- La partida se guarda en versión 5 (se añade la región a cada edificio).
+
 ## v0.7.0 — Tambo, chaskis y el Qhapaq Ñan
 
 - Camino (desde centro 3): tramos de piedra que unen edificios con el centro. Los que están en la red cosechan un 20 por ciento más rápido.

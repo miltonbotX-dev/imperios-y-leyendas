@@ -2,7 +2,7 @@ extends Node
 ## Single source of truth for the public name. Also set in project.godot and the Android export preset.
 
 const GAME_NAME := "Imperios y Leyendas"
-const GAME_VERSION := "0.7.0"
+const GAME_VERSION := "0.8.0"
 const PACKAGE_NAME := "dev.miltonbotx.imperiosyleyendas"
 
 const COLS := 9
@@ -15,8 +15,8 @@ const QOLLQA_STORAGE := 30
 const BASE_POPULATION := 0
 const OFFLINE_CAP_SEC := 4 * 3600
 
-const START_RESOURCES := {"comida": 52, "piedra": 52, "lana": 18}
-const RESOURCE_ORDER := ["comida", "piedra", "lana"]
+const START_RESOURCES := {"comida": 52, "piedra": 52, "lana": 18, "madera": 8}
+const RESOURCE_ORDER := ["comida", "piedra", "lana", "madera"]
 
 const COST_SCALE := 1.75
 
@@ -41,6 +41,14 @@ const DISPLAY_NAME := {
 	"tambo": "Tambo",
 	"camino": "Camino",
 	"chaski": "Chaski",
+	"madera": "Madera",
+	"chacra": "Chacra",
+	"orilla": "Orilla",
+	"claro": "Claro",
+	"selva": "Ceja de selva",
+	"sierra": "Sierra",
+	"yacumama": "Yacumama",
+	"supay": "Supay",
 }
 
 ## Minimum centro level required to place each building.
@@ -55,6 +63,9 @@ const UNLOCK_AT := {
 	"kallanka": 4,
 	"camino": 3,
 	"tambo": 5,
+	"claro": 5,
+	"chacra": 5,
+	"orilla": 5,
 }
 
 const BUILDINGS := {
@@ -167,6 +178,39 @@ const BUILDINGS := {
 		"unique": false,
 		"max_level": 1,
 		"cost": {"comida": 0, "piedra": 3, "lana": 0},
+	},
+	"claro": {
+		"produces": "",
+		"population": 2,
+		"storage": 10,
+		"workers": 0,
+		"period": 0.0,
+		"yield": 0,
+		"unique": true,
+		"max_level": 1,
+		"cost": {"comida": 0, "piedra": 0, "lana": 0, "madera": 0},
+	},
+	"chacra": {
+		"produces": "madera",
+		"population": 0,
+		"storage": 0,
+		"workers": 1,
+		"period": 13.0,
+		"yield": 4,
+		"unique": false,
+		"max_level": 3,
+		"cost": {"comida": 8, "piedra": 4, "lana": 0, "madera": 6},
+	},
+	"orilla": {
+		"produces": "comida",
+		"population": 0,
+		"storage": 0,
+		"workers": 1,
+		"period": 13.0,
+		"yield": 5,
+		"unique": false,
+		"max_level": 3,
+		"cost": {"comida": 6, "piedra": 8, "lana": 0, "madera": 8},
 	},
 }
 
@@ -297,6 +341,42 @@ const QUESTS := [
 		"desc": "Envía un chaski y espera su regreso.",
 		"reward": {"comida": 8, "piedra": 8},
 	},
+	{
+		"id": "selva1",
+		"title": "La ceja de selva",
+		"desc": "Viaja a la ceja de selva.",
+		"reward": {"madera": 12, "comida": 8},
+	},
+	{
+		"id": "chacra1",
+		"title": "Abrir la chacra",
+		"desc": "Construye una chacra en la selva.",
+		"reward": {"madera": 8},
+	},
+	{
+		"id": "orilla1",
+		"title": "La orilla del río",
+		"desc": "Construye una orilla.",
+		"reward": {"comida": 10},
+	},
+	{
+		"id": "yacumama1",
+		"title": "La madre del agua",
+		"desc": "Encuentra a la Yacumama.",
+		"reward": {"comida": 12},
+	},
+	{
+		"id": "chulla1",
+		"title": "Pies desiguales",
+		"desc": "Encuentra al Chullachaqui.",
+		"reward": {"madera": 10},
+	},
+	{
+		"id": "supay1",
+		"title": "El mundo de adentro",
+		"desc": "Enfrenta o pacta con el Supay.",
+		"reward": {"piedra": 16, "madera": 8},
+	},
 ]
 
 const UNITS := {
@@ -329,11 +409,19 @@ const LEGENDS := {
 	},
 	"chullachaqui": {
 		"title": "Chullachaqui",
-		"lore": "Guardián de la selva, de pies desiguales, que puede tomar la forma de un conocido y extraviar a quien no respeta el monte. En esta versión solo se le evoca en el bestiario; su encuentro queda para más adelante.",
+		"lore": "Guardián de la selva, de pies desiguales, que puede tomar la forma de un conocido y extraviar a quien no respeta el monte. En la ceja de selva aparece como una prueba: hay que reconocer el camino y no seguir la voz que imita a un pariente.",
+	},
+	"yacumama": {
+		"title": "Yacumama",
+		"lore": "La Yacumama, madre del agua, habita ríos y quebradas. Si se la respeta, el río da pesca; si se la ofende, el agua crece y barre la orilla. En este imperio de ficción es una presencia a honrar, no un monstruo de película.",
+	},
+	"supay": {
+		"title": "Supay",
+		"lore": "El Supay no es el diablo de la traducción colonial. Es un señor del Ukhu Pacha, el mundo de adentro: ambiguo, poderoso, ligado a minas y profundidades. Aquí se le trata con respeto, como un pacto o una prueba, nunca como caricatura.",
 	},
 }
 
-const LEGEND_ORDER := ["ukuku", "muqui", "amaru", "chullachaqui"]
+const LEGEND_ORDER := ["ukuku", "muqui", "amaru", "chullachaqui", "yacumama", "supay"]
 
 
 
@@ -428,12 +516,20 @@ func unit_cap_for(kallanka_level: int) -> int:
 
 
 func raid_power_for(kind: String, wave: int) -> int:
+	if kind == "supay":
+		return 18 + wave
+	if kind == "yacumama":
+		return 15 + wave
 	if kind == "amaru":
 		return 14 + wave * 2
 	return 5 + wave * 3
 
 
 func raid_reward_for(kind: String) -> Dictionary:
+	if kind == "supay":
+		return {"piedra": 20, "madera": 10, "comida": 10}
+	if kind == "yacumama":
+		return {"comida": 20, "madera": 6}
 	if kind == "amaru":
 		return {"comida": 18, "piedra": 16, "lana": 8}
 	return {"comida": 8, "piedra": 8, "lana": 4}
@@ -471,3 +567,29 @@ func mission_time(id: String, tambo_level: int, roads: int) -> float:
 	var factor := 1.0 - float(clampi(tambo_level - 1, 0, 2)) * 0.1
 	factor -= float(mini(roads, 10)) * 0.03
 	return maxf(8.0, base * factor)
+
+
+const SELVA_BUILD_ORDER := ["chacra", "orilla", "camino"]
+
+const SELVA_RIVER := [
+	Vector2i(0, 3), Vector2i(0, 4), Vector2i(0, 5),
+	Vector2i(1, 4), Vector2i(1, 5), Vector2i(2, 5),
+	Vector2i(2, 6), Vector2i(3, 6), Vector2i(3, 7),
+	Vector2i(4, 7), Vector2i(5, 7),
+]
+
+const SELVA_START := Vector2i(4, 4)
+
+
+func is_selva_type(typ: String) -> bool:
+	return typ in ["claro", "chacra", "orilla"]
+
+
+func is_river_cell(cell: Vector2i) -> bool:
+	return cell in SELVA_RIVER
+
+
+func build_order_for(region: String) -> Array:
+	if region == "selva":
+		return SELVA_BUILD_ORDER
+	return BUILD_ORDER
