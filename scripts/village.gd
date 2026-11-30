@@ -219,14 +219,9 @@ func _setup_raid_sprite() -> void:
 func _sync_raid_sprite() -> void:
 	if _raid_sprite == null:
 		return
-	if GameState.raid_phase != "battle" and GameState.raid_phase != "warning":
-		_raid_sprite.visible = false
-		return
-	var path := "res://assets/leg_%s.png" % GameState.raid_kind
-	if ResourceLoader.exists(path):
-		_raid_sprite.texture = load(path)
-	_raid_sprite.position = world.cell_to_local(Vector2i(2, 2)) + Vector2(0, -40)
-	_raid_sprite.visible = true
+	# The on-map skirmish already draws the enemy. Keep this sprite hidden.
+	_raid_sprite.visible = false
+	return
 
 
 func _run_shots() -> void:
@@ -264,9 +259,11 @@ func _run_shots() -> void:
 	_update_sky()
 	GameState.force_raid_for_shots("ukuku")
 	_sync_raid_sprite()
-	await get_tree().process_frame
+	for i in 8:
+		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	_capture("06-incursion.png")
+	_capture("16-combate.png")
 	if hud.has_method("hide_legend_modals"):
 		hud.hide_legend_modals()
 	_raid_sprite.visible = false

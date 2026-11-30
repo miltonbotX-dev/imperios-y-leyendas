@@ -14,6 +14,7 @@ var _building_nodes: Dictionary = {}
 var _decor: Node2D
 var _walkers: Node2D
 var _bg: Sprite2D
+var _skirmish = null
 
 
 func _ready() -> void:
@@ -36,6 +37,9 @@ func _ready() -> void:
 	_walkers.y_sort_enabled = true
 	add_child(_walkers)
 	_spawn_decor()
+	_skirmish = preload("res://scripts/skirmish.gd").new()
+	_skirmish.setup(self)
+	add_child(_skirmish)
 	_highlight = Sprite2D.new()
 	_highlight.texture = load("res://assets/tile_highlight.png")
 	_highlight.visible = false

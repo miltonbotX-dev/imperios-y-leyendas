@@ -728,7 +728,21 @@ func _build_raid_banner() -> void:
 
 
 func _build_raid_panel() -> void:
-	_raid_panel = _modal_panel("RaidPanel", 520, 360)
+	_raid_panel = Panel.new()
+	_raid_panel.name = "RaidPanel"
+	_raid_panel.visible = false
+	_raid_panel.anchor_left = 1.0
+	_raid_panel.anchor_right = 1.0
+	_raid_panel.anchor_top = 0.0
+	_raid_panel.anchor_bottom = 0.0
+	_raid_panel.offset_left = -430
+	_raid_panel.offset_right = -16
+	_raid_panel.offset_top = 104
+	_raid_panel.offset_bottom = 340
+	_raid_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_raid_panel.add_theme_stylebox_override("panel", _panel_style())
+	_raid_panel.z_index = 45
+	add_child(_raid_panel)
 	var col := _modal_col(_raid_panel)
 	_raid_title = Label.new()
 	_raid_title.add_theme_font_size_override("font_size", 22)
@@ -739,7 +753,7 @@ func _build_raid_panel() -> void:
 	row.add_theme_constant_override("separation", 12)
 	col.add_child(row)
 	_raid_art = TextureRect.new()
-	_raid_art.custom_minimum_size = Vector2(160, 160)
+	_raid_art.custom_minimum_size = Vector2(88, 88)
 	_raid_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_raid_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	row.add_child(_raid_art)
@@ -747,7 +761,8 @@ func _build_raid_panel() -> void:
 	rcol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(rcol)
 	_raid_body = Label.new()
-	_raid_body.add_theme_font_size_override("font_size", 15)
+	_raid_body.add_theme_font_size_override("font_size", 13)
+	_raid_body.max_lines_visible = 3
 	_raid_body.add_theme_color_override("font_color", Color(0.88, 0.82, 0.7))
 	_raid_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rcol.add_child(_raid_body)

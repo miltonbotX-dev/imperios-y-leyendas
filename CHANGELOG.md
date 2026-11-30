@@ -1,5 +1,11 @@
 # Registro de versiones — Imperios y Leyendas
 
+## v0.9.0 — Combate en el mapa
+
+- Las incursiones se pelean a la vista: guerreros se acercan, honderos lanzan piedras, y el kuraka (si el centro está en nivel 4 o más) sale con ellos.
+- El panel de la incursión queda a un lado para no tapar la ladera. Se sigue tocando Defender para ayudar.
+- El enemigo avanza y recibe golpes; al terminar, las figuras se retiran.
+
 ## v0.8.0 — Ceja de selva y leyendas del río
 
 - Segunda región: la ceja de selva, se abre con el centro en nivel 5 y un tambo. Se viaja con el botón de la barra superior.

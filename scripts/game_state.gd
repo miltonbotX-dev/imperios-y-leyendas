@@ -520,7 +520,7 @@ func _apply_offline_if_needed() -> void:
 	if elapsed < 8:
 		return
 	var used: int = mini(elapsed, GameConfig.OFFLINE_CAP_SEC)
-	var report := {"seconds": used, "capped": elapsed > GameConfig.OFFLINE_CAP_SEC, "gains": {"comida": 0, "piedra": 0, "lana": 0}}
+	var report := {"seconds": used, "capped": elapsed > GameConfig.OFFLINE_CAP_SEC, "gains": {"comida": 0, "piedra": 0, "lana": 0, "madera": 0}}
 	_simulate(float(used), report)
 	last_save_unix = now
 	pending_offline = report
@@ -597,7 +597,7 @@ func _simulate(seconds: float, report: Dictionary) -> void:
 		var space: int = storage_cap() - amount(produces)
 		var got: int = mini(add, maxi(space, 0))
 		resources[produces] = amount(produces) + got
-		report["gains"][produces] = int(report["gains"][produces]) + got
+		report["gains"][produces] = int(report["gains"].get(produces, 0)) + got
 
 
 func consume_offline_report() -> Dictionary:
@@ -884,6 +884,8 @@ func army_power() -> int:
 	var p := centro_level()
 	p += int(units.get("guerrero", 0)) * GameConfig.unit_power("guerrero")
 	p += int(units.get("hondero", 0)) * GameConfig.unit_power("hondero")
+	if centro_level() >= 4:
+		p += 5
 	if ofrenda_calm > 0.0:
 		p += 2
 	return p
