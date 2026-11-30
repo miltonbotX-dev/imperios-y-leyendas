@@ -22,12 +22,13 @@ func _ready() -> void:
 	camera.position = start
 	camera.zoom = Vector2(0.85, 0.85)
 	_clamp_camera()
+	GameState.float_requested.connect(_on_float)
 	if _shots_dir != "":
 		await _run_shots()
 
 
 func _process(delta: float) -> void:
-	GameState.tick_production(delta)
+	GameState.tick(delta)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -123,9 +124,21 @@ func _screen_to_world(screen: Vector2) -> Vector2:
 	return get_viewport().get_canvas_transform().affine_inverse() * screen
 
 
+func _on_float(cell: Vector2i, text: String, color: Color) -> void:
+	var fx := preload("res://scripts/float_text.gd").new()
+	fx.position = world.cell_to_local(cell) + Vector2(0, -90)
+	add_child(fx)
+	fx.setup(text, color)
+
+
 func _run_shots() -> void:
 	GameState.load_demo_village()
 	world.rebuild()
+	for child in hud.get_children():
+		if child is Panel and child.has_method("hide"):
+			# keep top/bottom/quest; hide the offline modal if it slipped through
+			if child.name == "OfflinePanel":
+				child.visible = false
 	var center: Vector2 = world.cell_to_local(Vector2i(4, 4))
 	camera.position = center
 	camera.zoom = Vector2(0.8, 0.8)
@@ -136,7 +149,11 @@ func _run_shots() -> void:
 	world.set_build_mode("anden")
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	_capture("03-construccion.png")
+	_capture("03-objetivos.png")
+	world.set_build_mode("cantera")
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_capture("04-bloqueo.png")
 	print("shots done, quitting")
 	await get_tree().create_timer(0.2).timeout
 	get_tree().quit()

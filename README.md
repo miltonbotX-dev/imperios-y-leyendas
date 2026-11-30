@@ -2,7 +2,7 @@
 
 Juego original de construccion de un ayllu andino para Android. El nombre esta en un solo constante (`GameConfig.GAME_NAME`), en `project.godot` y en el preset de exportacion; puede cambiar mas adelante.
 
-v0.1: aldea en una ladera, tres recursos (comida, piedra, lana) que se producen con el tiempo, cinco edificios (vivienda del ayllu, anden, qollqa, cantera, corral de llamas), mejoras de nivel 1 a 3, camara táctil, guardado automatico.
+v0.2: aldea con centro del ayllu, objetivos guiados, tiempos de construccion, trabajadores y produccion fuera de linea.
 
 No es una copia de Kingdoms & Lords ni del Tahuantinsuyo historico.
 
@@ -24,7 +24,7 @@ source /workspace/tools/env.sh
 export GODOT_ANDROID_KEYSTORE_DEBUG_PATH=/workspace/tools/keystores/debug.keystore
 export GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey
 export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
-godot --headless --path /workspace/imperio-andino/game --export-debug "Android" /workspace/imperio-andino/releases/imperios-y-leyendas-v0.1.apk
+godot --headless --path /workspace/imperio-andino/game --export-debug "Android" /workspace/imperio-andino/releases/imperios-y-leyendas-v0.2.apk
 ```
 
 En el celular: permitir instalacion de fuentes desconocidas, abrir el APK e instalar. Es una compilacion de depuracion, no una version de Play Store.
