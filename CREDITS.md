@@ -1,0 +1,23 @@
+# Creditos — Imperios y Leyendas
+
+Juego original. No usa nombres, arte, codigo ni musica de Gameloft ni de Kingdoms & Lords.
+
+## Arte
+
+Todo el arte visible en v0.1 (logo, iconos, baldosas, edificios, llamas, fondo de valle) fue dibujado de forma procedural para este proyecto, con tonos tierra, techos de ichu y terrazas de piedra. No se reutilizan packs comerciales.
+
+La tipografia del logo esta rasterizada en la imagen:
+
+- Cinzel (variable), de Natanael Gama, licenciada bajo SIL Open Font License 1.1.
+  Fuente: Google Fonts / SIL OFL.
+
+Los numeros del HUD usan la fuente predeterminada de Godot.
+
+## Motor
+
+- Godot Engine 4.7.2, licencia MIT.
+  https://godotengine.org/license
+
+## Investigacion de inspiracion (no assets)
+
+Ver `/workspace/imperio-andino/concepto.md` para las fuentes consultadas sobre arquitectura andina y leyendas. El imperio del juego es de ficcion.

@@ -1,0 +1,161 @@
+extends Node2D
+class_name WorldMap
+
+signal selection_changed
+
+var build_type := ""
+var selected_cell: Vector2i = Vector2i(-1, -1)
+var hover_cell: Vector2i = Vector2i(-1, -1)
+
+var _tiles: Node2D
+var _highlight: Sprite2D
+var _buildings_root: Node2D
+var _building_nodes: Dictionary = {}
+
+
+func _ready() -> void:
+	y_sort_enabled = true
+	_build_background()
+	_tiles = Node2D.new()
+	_tiles.name = "Tiles"
+	_tiles.y_sort_enabled = true
+	add_child(_tiles)
+	_buildings_root = Node2D.new()
+	_buildings_root.name = "Buildings"
+	_buildings_root.y_sort_enabled = true
+	add_child(_buildings_root)
+	_highlight = Sprite2D.new()
+	_highlight.texture = load("res://assets/tile_highlight.png")
+	_highlight.visible = false
+	_highlight.z_index = 8
+	add_child(_highlight)
+	_build_tiles()
+	rebuild()
+	GameState.state_changed.connect(_on_state_changed)
+
+
+func _build_background() -> void:
+	var bg := Sprite2D.new()
+	bg.texture = load("res://assets/bg_valley.png")
+	bg.centered = true
+	bg.position = cell_to_local(Vector2i(4, 5)) + Vector2(0, -80)
+	bg.z_index = -20
+	bg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	# Scale so the painted slope sits behind the grid.
+	bg.scale = Vector2(1.15, 1.15)
+	add_child(bg)
+
+
+func _build_tiles() -> void:
+	for y in GameConfig.ROWS:
+		for x in GameConfig.COLS:
+			var c := Vector2i(x, y)
+			var spr := Sprite2D.new()
+			var blocked := GameState.is_blocked(c)
+			if blocked:
+				spr.texture = load("res://assets/tile_blocked.png")
+			elif (x + y) % 2 == 0:
+				spr.texture = load("res://assets/tile_plot.png")
+			else:
+				spr.texture = load("res://assets/tile_alt.png")
+			spr.position = cell_to_local(c)
+			spr.centered = true
+			_tiles.add_child(spr)
+
+
+func cell_to_local(c: Vector2i) -> Vector2:
+	return Vector2(
+		(c.x - c.y) * GameConfig.TILE_W * 0.5,
+		(c.x + c.y) * GameConfig.TILE_H * 0.5
+	)
+
+
+func local_to_cell(p: Vector2) -> Vector2i:
+	var col := (p.x / (GameConfig.TILE_W * 0.5) + p.y / (GameConfig.TILE_H * 0.5)) * 0.5
+	var row := (p.y / (GameConfig.TILE_H * 0.5) - p.x / (GameConfig.TILE_W * 0.5)) * 0.5
+	return Vector2i(int(round(col)), int(round(row)))
+
+
+func set_build_mode(type: String) -> void:
+	if build_type == type:
+		build_type = ""
+	else:
+		build_type = type
+		selected_cell = Vector2i(-1, -1)
+	_update_highlight()
+	selection_changed.emit()
+
+
+func clear_modes() -> void:
+	build_type = ""
+	selected_cell = Vector2i(-1, -1)
+	_update_highlight()
+	selection_changed.emit()
+
+
+func handle_hover(world_pos: Vector2) -> void:
+	hover_cell = local_to_cell(to_local(world_pos))
+	_update_highlight()
+
+
+func handle_tap(world_pos: Vector2) -> void:
+	var cell := local_to_cell(to_local(world_pos))
+	if GameState.is_blocked(cell) and not GameState.has_building(cell):
+		return
+	var existing := GameState.building_at(cell)
+	if not existing.is_empty() and int(existing["ready"]) > 0:
+		if GameState.collect(cell) > 0:
+			return
+	if build_type != "":
+		if GameState.place(build_type, cell):
+			# stay in build mode so several can be placed
+			selected_cell = Vector2i(-1, -1)
+			selection_changed.emit()
+			return
+		# failed place: if a building is there, select it
+		if not existing.is_empty():
+			build_type = ""
+			selected_cell = cell
+			selection_changed.emit()
+		return
+	if not existing.is_empty():
+		if selected_cell == cell:
+			selected_cell = Vector2i(-1, -1)
+		else:
+			selected_cell = cell
+		selection_changed.emit()
+	else:
+		selected_cell = Vector2i(-1, -1)
+		selection_changed.emit()
+	_update_highlight()
+
+
+func _update_highlight() -> void:
+	var c := selected_cell
+	if c.x < 0:
+		c = hover_cell
+	if c.x < 0 or c.y < 0 or c.x >= GameConfig.COLS or c.y >= GameConfig.ROWS:
+		_highlight.visible = false
+		return
+	if GameState.is_blocked(c) and not GameState.has_building(c):
+		_highlight.visible = false
+		return
+	_highlight.visible = true
+	_highlight.position = cell_to_local(c)
+
+
+func _on_state_changed() -> void:
+	rebuild()
+
+
+func rebuild() -> void:
+	for child in _buildings_root.get_children():
+		child.queue_free()
+	_building_nodes.clear()
+	for b in GameState.buildings:
+		var node := preload("res://scripts/building_node.gd").new()
+		node.setup(b)
+		node.position = cell_to_local(b["cell"])
+		_buildings_root.add_child(node)
+		_building_nodes[b["cell"]] = node
+	_update_highlight()

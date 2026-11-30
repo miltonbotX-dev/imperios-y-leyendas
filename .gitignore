@@ -1,0 +1,13 @@
+# Godot 4
+.godot/
+*.translation
+# Local exports and keys
+*.apk
+*.aab
+*.keystore
+*.key
+devtools/
+# Python
+__pycache__/
+*.pyc
+*.idsig
