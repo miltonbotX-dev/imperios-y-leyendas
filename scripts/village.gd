@@ -290,6 +290,16 @@ func _run_shots() -> void:
 	_capture("09-ajustes.png")
 	if hud.has_method("hide_legend_modals"):
 		hud.hide_legend_modals()
+	world.set_build_mode("camino")
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_capture("10-caminos.png")
+	world.clear_modes()
+	world.select_cell(Vector2i(6, 5))
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_capture("11-tambo.png")
+	world.clear_modes()
 	print("shots done, quitting")
 	await get_tree().create_timer(0.2).timeout
 	get_tree().quit()

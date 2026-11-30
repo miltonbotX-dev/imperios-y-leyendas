@@ -2,7 +2,7 @@ extends Node
 ## Single source of truth for the public name. Also set in project.godot and the Android export preset.
 
 const GAME_NAME := "Imperios y Leyendas"
-const GAME_VERSION := "0.6.0"
+const GAME_VERSION := "0.7.0"
 const PACKAGE_NAME := "dev.miltonbotx.imperiosyleyendas"
 
 const COLS := 9
@@ -38,6 +38,9 @@ const DISPLAY_NAME := {
 	"muqui": "Muqui",
 	"amaru": "Amaru",
 	"chullachaqui": "Chullachaqui",
+	"tambo": "Tambo",
+	"camino": "Camino",
+	"chaski": "Chaski",
 }
 
 ## Minimum centro level required to place each building.
@@ -50,6 +53,8 @@ const UNLOCK_AT := {
 	"corral": 4,
 	"templo": 3,
 	"kallanka": 4,
+	"camino": 3,
+	"tambo": 5,
 }
 
 const BUILDINGS := {
@@ -141,9 +146,31 @@ const BUILDINGS := {
 		"max_level": 3,
 		"cost": {"comida": 14, "piedra": 22, "lana": 6},
 	},
+	"tambo": {
+		"produces": "",
+		"population": 0,
+		"storage": 0,
+		"workers": 1,
+		"period": 0.0,
+		"yield": 0,
+		"unique": true,
+		"max_level": 3,
+		"cost": {"comida": 16, "piedra": 24, "lana": 8},
+	},
+	"camino": {
+		"produces": "",
+		"population": 0,
+		"storage": 0,
+		"workers": 0,
+		"period": 0.0,
+		"yield": 0,
+		"unique": false,
+		"max_level": 1,
+		"cost": {"comida": 0, "piedra": 3, "lana": 0},
+	},
 }
 
-const BUILD_ORDER := ["vivienda", "anden", "qollqa", "cantera", "corral", "templo", "kallanka"]
+const BUILD_ORDER := ["vivienda", "anden", "qollqa", "cantera", "corral", "templo", "kallanka", "tambo", "camino"]
 
 const BLOCKED_CELLS := [
 	Vector2i(0, 0), Vector2i(8, 0), Vector2i(0, 8), Vector2i(8, 8),
@@ -246,6 +273,30 @@ const QUESTS := [
 		"desc": "Rechaza una incursión.",
 		"reward": {"piedra": 12, "lana": 6},
 	},
+	{
+		"id": "centro5",
+		"title": "Abrir el camino",
+		"desc": "Mejora el centro a nivel 5.",
+		"reward": {"piedra": 14, "comida": 8},
+	},
+	{
+		"id": "camino3",
+		"title": "El Qhapaq Ñan",
+		"desc": "Coloca tres tramos de camino.",
+		"reward": {"piedra": 6},
+	},
+	{
+		"id": "tambo1",
+		"title": "La posada",
+		"desc": "Construye un tambo.",
+		"reward": {"comida": 8, "lana": 4},
+	},
+	{
+		"id": "chaski1",
+		"title": "El chaski parte",
+		"desc": "Envía un chaski y espera su regreso.",
+		"reward": {"comida": 8, "piedra": 8},
+	},
 ]
 
 const UNITS := {
@@ -341,6 +392,8 @@ func build_time(type: String, to_level: int) -> float:
 		t *= 1.35
 	if type == "anden" and to_level == 1:
 		t = 5.5
+	if type == "camino":
+		t = 0.8
 	return t
 
 
@@ -384,3 +437,37 @@ func raid_reward_for(kind: String) -> Dictionary:
 	if kind == "amaru":
 		return {"comida": 18, "piedra": 16, "lana": 8}
 	return {"comida": 8, "piedra": 8, "lana": 4}
+
+
+const MISSIONS := {
+	"trueque_piedra": {
+		"title": "Trueque de piedra",
+		"desc": "El chaski lleva comida y vuelve con piedra.",
+		"cost": {"comida": 12, "piedra": 0, "lana": 0},
+		"reward": {"piedra": 16},
+		"time": 22.0,
+	},
+	"trueque_lana": {
+		"title": "Trueque de lana",
+		"desc": "Lleva lana y vuelve con comida.",
+		"cost": {"comida": 0, "piedra": 0, "lana": 8},
+		"reward": {"comida": 14},
+		"time": 24.0,
+	},
+	"mensaje": {
+		"title": "Mensaje a la ladera",
+		"desc": "Un recado corto por el camino.",
+		"cost": {"comida": 4, "piedra": 0, "lana": 2},
+		"reward": {"comida": 6, "piedra": 6},
+		"time": 16.0,
+	},
+}
+
+const MISSION_ORDER := ["trueque_piedra", "trueque_lana", "mensaje"]
+
+
+func mission_time(id: String, tambo_level: int, roads: int) -> float:
+	var base := float(MISSIONS[id]["time"])
+	var factor := 1.0 - float(clampi(tambo_level - 1, 0, 2)) * 0.1
+	factor -= float(mini(roads, 10)) * 0.03
+	return maxf(8.0, base * factor)

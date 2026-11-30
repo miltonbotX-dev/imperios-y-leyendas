@@ -10,10 +10,11 @@ signal sfx_needed(kind: String)
 signal raid_updated
 signal muqui_event
 signal bestiary_changed
+signal mission_changed
 
 const SAVE_PATH := "user://save.json"
 const SAVE_PATH_LEGACY := "user://save_v01.json"
-const SAVE_VERSION := 3
+const SAVE_VERSION := 4
 
 var resources: Dictionary = {}
 var buildings: Array = []
@@ -41,6 +42,9 @@ var muqui_pending: bool = false
 var bestiary: Array = []
 var play_time: float = 0.0
 var raids_ready := false
+var missions: Array = []
+var missions_done: int = 0
+var _connected: Dictionary = {}
 
 
 func _is_shot_mode() -> bool:
@@ -65,6 +69,7 @@ func new_game() -> void:
 	buildings = [_make_building("centro", GameConfig.START_CELL, 1, false)]
 	last_save_unix = int(Time.get_unix_time_from_system())
 	_reset_legends()
+	_recompute_network()
 	_backfill_quests()
 	state_changed.emit()
 	hud_changed.emit()
@@ -253,6 +258,7 @@ func place(type: String, cell: Vector2i) -> bool:
 		return false
 	_pay(GameConfig.cost_for(type, 1))
 	buildings.append(_make_building(type, cell, 1, true))
+	_recompute_network()
 	state_changed.emit()
 	hud_changed.emit()
 	save()
@@ -362,18 +368,20 @@ func tick(delta: float) -> void:
 			continue
 		if _effective_level(b) <= 0:
 			continue
-		var period := GameConfig.period_for(typ, b["level"])
+		var period := _period_for_building(b)
 		b["progress"] = float(b["progress"]) + delta
 		if float(b["progress"]) >= period:
 			b["progress"] = 0.0
 			b["ready"] = GameConfig.yield_for(typ, b["level"])
 			hud = true
 	var legends := _tick_legends(delta)
+	var mission_tick := _tick_missions(delta)
 	if structure:
+		_recompute_network()
 		_check_quests()
 		state_changed.emit()
 		save()
-	if hud or legends:
+	if hud or legends or mission_tick:
 		hud_changed.emit()
 		if not structure:
 			save()
@@ -418,6 +426,14 @@ func _quest_satisfied(id: String) -> bool:
 			return unit_count() >= 1
 		"raid1":
 			return raid_wins >= 1
+		"centro5":
+			return centro_level() >= 5
+		"camino3":
+			return count_type("camino") >= 3
+		"tambo1":
+			return count_type("tambo") >= 1
+		"chaski1":
+			return missions_done >= 1
 		_:
 			return false
 
@@ -486,6 +502,20 @@ func _simulate(seconds: float, report: Dictionary) -> void:
 	if raid_phase == "idle" or raid_phase == "warning":
 		raid_timer = maxf(raid_timer - seconds, GameConfig.RAID_WARN + 1.0)
 		raid_phase = "idle"
+	var remain_m := seconds
+	var finished: Array = []
+	for m in missions:
+		var left := float(m.get("left", 0.0))
+		if remain_m >= left:
+			remain_m -= left
+			finished.append(m)
+		else:
+			m["left"] = left - remain_m
+			remain_m = 0.0
+	for m in finished:
+		missions.erase(m)
+		missions_done += 1
+		_grant(m.get("reward", {}), GameConfig.START_CELL)
 	# Each building gets the full offline window. Construction consumes part of it first.
 	for b in buildings:
 		var remain := seconds
@@ -504,7 +534,7 @@ func _simulate(seconds: float, report: Dictionary) -> void:
 		var produces: String = String(GameConfig.BUILDINGS[typ]["produces"])
 		if produces == "" or _effective_level(b) <= 0:
 			continue
-		var period := GameConfig.period_for(typ, b["level"])
+		var period := _period_for_building(b)
 		var yld := GameConfig.yield_for(typ, b["level"])
 		var avail: float = float(b["progress"]) + remain
 		var cycles := int(avail / period)
@@ -548,6 +578,8 @@ func save() -> void:
 		"muqui_cd": muqui_cd,
 		"bestiary": bestiary.duplicate(),
 		"play_time": play_time,
+		"missions": missions.duplicate(true),
+		"missions_done": missions_done,
 	}
 	for b in buildings:
 		data["buildings"].append({
@@ -619,6 +651,8 @@ func _load_from_disk() -> bool:
 		return false
 	_migrate_from_v1(ver)
 	_load_legends(data)
+	_load_missions(data)
+	_recompute_network()
 	_backfill_quests()
 	state_changed.emit()
 	hud_changed.emit()
@@ -673,7 +707,7 @@ func load_demo_village() -> void:
 	quests_done = ["anden1", "collect_comida", "vivienda1", "centro2", "qollqa1", "cantera_gate", "cantera1", "corral_gate"]
 	pending_offline = {}
 	buildings = [
-		_make_building("centro", Vector2i(4, 4), 4, false),
+		_make_building("centro", Vector2i(4, 4), 5, false),
 		_make_building("vivienda", Vector2i(5, 3), 1, false),
 		_make_building("anden", Vector2i(3, 4), 2, false),
 		_make_building("anden", Vector2i(3, 5), 1, true),
@@ -682,6 +716,11 @@ func load_demo_village() -> void:
 		_make_building("corral", Vector2i(5, 5), 1, false),
 		_make_building("templo", Vector2i(4, 3), 1, false),
 		_make_building("kallanka", Vector2i(4, 5), 1, false),
+		_make_building("tambo", Vector2i(6, 5), 1, false),
+		_make_building("camino", Vector2i(4, 6), 1, false),
+		_make_building("camino", Vector2i(3, 3), 1, false),
+		_make_building("camino", Vector2i(6, 3), 1, false),
+		_make_building("camino", Vector2i(2, 4), 1, false),
 	]
 	var a := building_at(Vector2i(3, 4))
 	if not a.is_empty():
@@ -693,6 +732,14 @@ func load_demo_village() -> void:
 	units = {"guerrero": 1, "hondero": 1}
 	ofrendas_done = 1
 	bestiary = ["ukuku", "muqui"]
+	missions = [{
+		"id": "mensaje",
+		"title": "Mensaje a la ladera",
+		"left": 9.0,
+		"time": 16.0,
+		"reward": {"comida": 6, "piedra": 6},
+	}]
+	_recompute_network()
 	_backfill_quests()
 	state_changed.emit()
 	hud_changed.emit()
@@ -720,6 +767,9 @@ func _reset_legends() -> void:
 	bestiary = []
 	play_time = 0.0
 	raids_ready = false
+	missions = []
+	missions_done = 0
+	_connected = {}
 
 
 func _load_legends(data: Dictionary) -> void:
@@ -1063,3 +1113,174 @@ func force_muqui_for_shots() -> void:
 	muqui_pending = true
 	unlock_legend("muqui")
 	muqui_event.emit()
+
+
+func _load_missions(data: Dictionary) -> void:
+	missions = []
+	missions_done = int(data.get("missions_done", 0))
+	for item in data.get("missions", []):
+		if typeof(item) != TYPE_DICTIONARY:
+			continue
+		missions.append({
+			"id": String(item.get("id", "")),
+			"title": String(item.get("title", "Chaski")),
+			"left": float(item.get("left", 0.0)),
+			"time": float(item.get("time", 1.0)),
+			"reward": item.get("reward", {}),
+		})
+
+
+func _recompute_network() -> void:
+	_connected = {}
+	var occ: Dictionary = {}
+	var start := GameConfig.START_CELL
+	for b in buildings:
+		if _effective_level(b) <= 0 and String(b["type"]) != "camino":
+			# a first-level construction is already a node if it's a camino being laid, or skip unfinished
+			if bool(b.get("constructing", false)) and int(b.get("pending_level", 1)) == 1:
+				if String(b["type"]) == "camino":
+					occ[b["cell"]] = true
+				continue
+		occ[b["cell"]] = true
+		if String(b["type"]) == "centro":
+			start = b["cell"]
+	if not occ.has(start):
+		return
+	var q: Array = [start]
+	_connected[start] = true
+	var i := 0
+	while i < q.size():
+		var c: Vector2i = q[i]
+		i += 1
+		for n in [Vector2i(c.x + 1, c.y), Vector2i(c.x - 1, c.y), Vector2i(c.x, c.y + 1), Vector2i(c.x, c.y - 1)]:
+			if occ.has(n) and not _connected.has(n):
+				_connected[n] = true
+				q.append(n)
+
+
+func cell_on_road(cell: Vector2i) -> bool:
+	if _connected.is_empty():
+		_recompute_network()
+	return _connected.has(cell)
+
+
+func road_count() -> int:
+	return count_type("camino")
+
+
+func connected_count() -> int:
+	if _connected.is_empty():
+		_recompute_network()
+	return _connected.size()
+
+
+func _period_for_building(b: Dictionary) -> float:
+	var typ: String = b["type"]
+	var p := GameConfig.period_for(typ, int(b["level"]))
+	if p > 0.0 and cell_on_road(b["cell"]):
+		p *= 0.8
+	return p
+
+
+func has_tambo() -> bool:
+	return count_type("tambo") >= 1
+
+
+func tambo_level() -> int:
+	var lv := 0
+	for b in buildings:
+		if b["type"] == "tambo":
+			lv = maxi(lv, _effective_level(b))
+	return lv
+
+
+func mission_active() -> bool:
+	return not missions.is_empty()
+
+
+func current_mission() -> Dictionary:
+	if missions.is_empty():
+		return {}
+	return missions[0]
+
+
+func mission_reason(id: String) -> String:
+	if not GameConfig.MISSIONS.has(id):
+		return "Misión desconocida"
+	if not has_tambo():
+		return "Necesitas un tambo"
+	var tb := {}
+	for b in buildings:
+		if b["type"] == "tambo":
+			tb = b
+			break
+	if not tb.is_empty() and bool(tb.get("constructing", false)) and int(tb.get("pending_level", 1)) == 1:
+		return "El tambo aún se construye"
+	if mission_active():
+		return "Ya hay un chaski en ruta"
+	if not can_afford(GameConfig.MISSIONS[id]["cost"]):
+		return "Faltan recursos"
+	return ""
+
+
+func start_mission(id: String) -> bool:
+	var reason := mission_reason(id)
+	if reason != "":
+		toast_requested.emit(reason)
+		sfx_needed.emit("alert")
+		return false
+	var spec: Dictionary = GameConfig.MISSIONS[id]
+	_pay(spec["cost"])
+	var t := GameConfig.mission_time(id, tambo_level(), road_count())
+	missions.append({
+		"id": id,
+		"title": String(spec["title"]),
+		"left": t,
+		"time": t,
+		"reward": spec["reward"],
+	})
+	toast_requested.emit("El chaski parte")
+	sfx_needed.emit("build")
+	mission_changed.emit()
+	hud_changed.emit()
+	save()
+	return true
+
+
+func _tick_missions(delta: float) -> bool:
+	if missions.is_empty():
+		return false
+	var changed := false
+	var finished: Array = []
+	for m in missions:
+		m["left"] = maxf(float(m["left"]) - delta, 0.0)
+		if float(m["left"]) <= 0.0:
+			finished.append(m)
+		changed = true
+	for m in finished:
+		missions.erase(m)
+		missions_done += 1
+		var cell := GameConfig.START_CELL
+		for b in buildings:
+			if b["type"] == "tambo":
+				cell = b["cell"]
+				break
+		_grant(m.get("reward", {}), cell)
+		toast_requested.emit("El chaski ha vuelto")
+		sfx_needed.emit("quest")
+		_check_quests()
+		mission_changed.emit()
+	return changed
+
+
+func force_mission_for_shots() -> void:
+	if missions.is_empty():
+		missions.append({
+			"id": "mensaje",
+			"title": "Mensaje a la ladera",
+			"left": 9.0,
+			"time": 16.0,
+			"reward": {"comida": 6, "piedra": 6},
+		})
+	mission_changed.emit()
+	hud_changed.emit()

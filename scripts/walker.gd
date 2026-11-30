@@ -20,7 +20,7 @@ func setup(kind_name: String, start: Vector2, world, brown: bool = false) -> voi
 	_sprite = Sprite2D.new()
 	_sprite.centered = true
 	_sprite.offset = Vector2(0, -22)
-	_sprite.scale = Vector2(1.2, 1.2)
+	_sprite.scale = Vector2(1.05, 1.05)
 	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	add_child(_sprite)
 	z_as_relative = true
@@ -38,6 +38,17 @@ func _load_frames() -> void:
 			var path := "res://assets/%s_%d.png" % [prefix, i]
 			if ResourceLoader.exists(path):
 				_frames.append(load(path))
+	elif kind == "chaski":
+		_speed = 54.0
+		for i in 4:
+			var path := "res://assets/chaski_%d.png" % i
+			if ResourceLoader.exists(path):
+				_frames.append(load(path))
+		if _frames.is_empty():
+			for i in 4:
+				var path := "res://assets/villager_%d.png" % i
+				if ResourceLoader.exists(path):
+					_frames.append(load(path))
 	else:
 		for i in 4:
 			var path := "res://assets/villager_%d.png" % i
@@ -48,10 +59,18 @@ func _load_frames() -> void:
 func _pick_target() -> void:
 	if _world == null:
 		return
-	var col := randi_range(1, GameConfig.COLS - 2)
-	var row := randi_range(1, GameConfig.ROWS - 2)
-	_target = _world.cell_to_local(Vector2i(col, row)) + Vector2(randf_range(-18, 18), randf_range(-10, 10))
-	_wait = randf_range(0.2, 1.4)
+	var cell := Vector2i(randi_range(1, GameConfig.COLS - 2), randi_range(1, GameConfig.ROWS - 2))
+	if kind == "chaski":
+		var roads: Array = []
+		for b in GameState.buildings:
+			if b["type"] == "camino" or b["type"] == "tambo" or b["type"] == "centro":
+				roads.append(b["cell"])
+		if not roads.is_empty():
+			cell = roads[randi_range(0, roads.size() - 1)]
+		_wait = 0.05
+	else:
+		_wait = randf_range(0.2, 1.4)
+	_target = _world.cell_to_local(cell) + Vector2(randf_range(-18, 18), randf_range(-10, 10))
 
 
 func _process(delta: float) -> void:

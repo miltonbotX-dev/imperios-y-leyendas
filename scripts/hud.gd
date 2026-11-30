@@ -30,6 +30,7 @@ var _set_music_btn: Button
 var _set_sfx_btn: Button
 var _train_btns: Dictionary = {}
 var _ofrenda_btn: TextureButton
+var _mission_btns: Dictionary = {}
 var _raid_banner: Panel
 var _raid_banner_lab: Label
 var _raid_panel: Panel
@@ -52,6 +53,7 @@ func _ready() -> void:
 	GameState.offline_report.connect(_show_offline)
 	GameState.raid_updated.connect(_on_raid_updated)
 	GameState.muqui_event.connect(_show_muqui)
+	GameState.mission_changed.connect(_refresh)
 	world.selection_changed.connect(_refresh)
 	_refresh()
 	var pending: Dictionary = GameState.pending_offline
@@ -241,6 +243,19 @@ func _build_ui() -> void:
 	_ofrenda_btn.pressed.connect(_on_ofrenda)
 	_ofrenda_btn.visible = false
 	row.add_child(_ofrenda_btn)
+	var mission_icons := {
+		"trueque_piedra": "res://assets/ico_piedra.png",
+		"trueque_lana": "res://assets/ico_lana.png",
+		"mensaje": "res://assets/ico_chaski.png",
+	}
+	for mid in GameConfig.MISSION_ORDER:
+		var ipath := String(mission_icons.get(mid, "res://assets/ico_chaski.png"))
+		var mbtn := _icon_button(ipath, 56)
+		mbtn.pressed.connect(_on_mission.bind(mid))
+		mbtn.tooltip_text = String(GameConfig.MISSIONS[mid]["title"])
+		mbtn.visible = false
+		row.add_child(mbtn)
+		_mission_btns[mid] = mbtn
 	_upgrade_btn = _icon_button("res://assets/ico_upgrade.png", 64)
 	_upgrade_btn.pressed.connect(_on_upgrade)
 	row.add_child(_upgrade_btn)
@@ -423,6 +438,20 @@ func _refresh() -> void:
 	if _ofrenda_btn != null:
 		_ofrenda_btn.visible = show_ofrenda
 		_ofrenda_btn.modulate = Color.WHITE if GameState.ofrenda_reason() == "" else _dim
+	var show_mission := false
+	if sel.x >= 0:
+		var mb := GameState.building_at(sel)
+		if not mb.is_empty() and not bool(mb.get("constructing", false)):
+			show_mission = mb["type"] == "tambo"
+	for mid in _mission_btns:
+		var mbtn: TextureButton = _mission_btns[mid]
+		mbtn.visible = show_mission
+		if show_mission:
+			mbtn.modulate = Color.WHITE if GameState.mission_reason(mid) == "" else _dim
+	if sel.x >= 0:
+		var cb := GameState.building_at(sel)
+		if not cb.is_empty() and cb["type"] == "camino":
+			_upgrade_btn.visible = false
 	_fill_cost_row()
 	_refresh_quest()
 	_refresh_mute()
@@ -469,6 +498,13 @@ func _fill_cost_row() -> void:
 				hint = "Adiestrando %s" % GameConfig.display_name(GameState.training_type)
 			elif b["type"] == "templo" and GameState.ofrenda_calm > 0.0:
 				hint = "Ofrenda activa"
+			elif b["type"] == "tambo" and GameState.mission_active():
+				var m: Dictionary = GameState.current_mission()
+				hint = "Chaski en ruta (%ds)" % int(ceili(float(m.get("left", 0.0))))
+			elif b["type"] == "camino":
+				hint = "Conecta el ayllu al centro"
+			elif b["type"] != "camino" and GameState.cell_on_road(b["cell"]) and String(GameConfig.BUILDINGS[b["type"]]["produces"]) != "":
+				hint = "En el camino: cosecha más rápida"
 			elif int(b["level"]) < GameConfig.max_level(b["type"]):
 				cost = GameConfig.cost_for(b["type"], int(b["level"]) + 1)
 				if not GameState.can_upgrade(world.selected_cell):
@@ -996,3 +1032,9 @@ func _toggle_settings() -> void:
 func open_settings() -> void:
 	_refresh_settings_buttons()
 	_settings_panel.visible = true
+
+
+func _on_mission(mid: String) -> void:
+	AudioManager.play("ui")
+	GameState.start_mission(mid)
+	_refresh()

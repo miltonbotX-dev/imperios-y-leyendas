@@ -71,8 +71,11 @@ func _refresh_sprite(data: Dictionary) -> void:
 	if ResourceLoader.exists(path):
 		_sprite.texture = load(path)
 		var h := float(_sprite.texture.get_height())
-		_sprite.offset = Vector2(0, -h * 0.5 + 22.0)
-		_bubble_height(h)
+		if type == "camino":
+			_sprite.offset = Vector2(0, 0)
+		else:
+			_sprite.offset = Vector2(0, -h * 0.5 + 22.0)
+			_bubble_height(h)
 	if bool(data.get("constructing", false)):
 		_sprite.modulate = Color(0.85, 0.85, 0.9, 0.72)
 	else:
@@ -87,6 +90,16 @@ func _process(_delta: float) -> void:
 
 
 func _sync(data: Dictionary) -> void:
+	if type == "camino":
+		if _bar_bg:
+			_bar_bg.visible = false
+			_bar_fg.visible = false
+			_status.visible = false
+		if _pips:
+			_pips.visible = false
+		if _bubble:
+			_bubble.visible = false
+		return
 	var lv := int(data["level"])
 	if lv != level:
 		level = lv

@@ -1,5 +1,13 @@
 # Registro de versiones — Imperios y Leyendas
 
+## v0.7.0 — Tambo, chaskis y el Qhapaq Ñan
+
+- Camino (desde centro 3): tramos de piedra que unen edificios con el centro. Los que están en la red cosechan un 20 por ciento más rápido.
+- Tambo (único, centro 5): envía chaskis en misiones de trueque o recado, con tiempo reducido si hay más caminos o un tambo mejorado.
+- El chaski se ve corriendo por la ladera mientras la misión está en curso.
+- Cuatro objetivos nuevos. La partida se guarda en versión 4.
+- Los aldeanos y llamas vuelven a aparecer en el pueblo (un error los dejaba sin salir).
+
 ## v0.6.0 — Pulido
 
 - Panel de ajustes: silenciar música y efectos por separado, ver la versión y empezar de cero (el reinicio salió de la barra superior).

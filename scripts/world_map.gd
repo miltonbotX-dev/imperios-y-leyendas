@@ -177,6 +177,7 @@ func rebuild() -> void:
 		_buildings_root.add_child(node)
 		_building_nodes[b["cell"]] = node
 	_update_highlight()
+	_refresh_walkers()
 
 
 func _spawn_decor() -> void:
@@ -208,7 +209,7 @@ func _refresh_walkers() -> void:
 		return
 	for c in _walkers.get_children():
 		c.queue_free()
-	var villagers := clampi(int(GameState.population_cap() / 2), 1, 6)
+	var villagers := clampi(int(GameState.population_cap() / 3), 1, 4)
 	# don't spawn during brand-new centro-only if pop is 2: show 1 villager
 	villagers = maxi(villagers, 1 if GameState.population_cap() >= 2 else 0)
 	for i in villagers:
@@ -229,3 +230,13 @@ func _refresh_walkers() -> void:
 		var start: Vector2 = cell_to_local(Vector2i(randi_range(2, 6), randi_range(2, 6)))
 		w.setup("llama", start, self, i % 2 == 1)
 		_walkers.add_child(w)
+	if GameState.mission_active():
+		var tambo_cell := GameConfig.START_CELL
+		for b in GameState.buildings:
+			if b["type"] == "tambo":
+				tambo_cell = b["cell"]
+				break
+		var ch = preload("res://scripts/walker.gd").new()
+		var start_c: Vector2 = cell_to_local(tambo_cell)
+		ch.setup("chaski", start_c, self, false)
+		_walkers.add_child(ch)
