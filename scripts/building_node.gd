@@ -109,6 +109,14 @@ func _sync(data: Dictionary) -> void:
 		_bar_bg.visible = true
 		_bar_fg.visible = true
 		_status.visible = true
+	elif type == "kallanka" and GameState.is_training():
+		var total: float = maxf(GameState.train_time, 0.001)
+		ratio = 1.0 - GameState.train_left / total
+		_status.text = "Adiestra"
+		_bar_fg.color = Color(0.75, 0.55, 0.3)
+		_bar_bg.visible = true
+		_bar_fg.visible = true
+		_status.visible = true
 	else:
 		var produces: String = String(GameConfig.BUILDINGS[type]["produces"])
 		if produces != "" and ready <= 0:

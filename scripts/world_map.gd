@@ -97,6 +97,13 @@ func set_build_mode(type: String) -> void:
 	selection_changed.emit()
 
 
+func select_cell(cell: Vector2i) -> void:
+	build_type = ""
+	selected_cell = cell
+	_update_highlight()
+	selection_changed.emit()
+
+
 func clear_modes() -> void:
 	build_type = ""
 	selected_cell = Vector2i(-1, -1)

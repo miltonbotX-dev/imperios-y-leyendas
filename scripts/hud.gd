@@ -22,6 +22,20 @@ var _offline_panel: Panel
 var _offline_body: Label
 var _reset_armed := false
 var _dim := Color(0.45, 0.45, 0.45, 0.9)
+var _army_label: Label
+var _bestiary_btn: TextureButton
+var _train_btns: Dictionary = {}
+var _ofrenda_btn: TextureButton
+var _raid_banner: Panel
+var _raid_banner_lab: Label
+var _raid_panel: Panel
+var _raid_title: Label
+var _raid_body: Label
+var _raid_power: Label
+var _raid_art: TextureRect
+var _muqui_panel: Panel
+var _bestiary_panel: Panel
+var _bestiary_list: VBoxContainer
 
 
 func _ready() -> void:
@@ -32,6 +46,8 @@ func _ready() -> void:
 	GameState.quest_changed.connect(_refresh)
 	GameState.toast_requested.connect(_show_toast)
 	GameState.offline_report.connect(_show_offline)
+	GameState.raid_updated.connect(_on_raid_updated)
+	GameState.muqui_event.connect(_show_muqui)
 	world.selection_changed.connect(_refresh)
 	_refresh()
 	var pending: Dictionary = GameState.pending_offline
@@ -65,9 +81,13 @@ func _build_ui() -> void:
 		top_row.add_child(_chip("res://assets/ico_%s.png" % res, res))
 	top_row.add_child(_vsep())
 	top_row.add_child(_chip("res://assets/ico_poblacion.png", "poblacion"))
+	top_row.add_child(_chip("res://assets/ico_guerrero.png", "defensa"))
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_row.add_child(spacer)
+	_bestiary_btn = _icon_button("res://assets/ico_bestiary.png", 64)
+	_bestiary_btn.pressed.connect(_toggle_bestiary)
+	top_row.add_child(_bestiary_btn)
 	_mute_btn = _icon_button("res://assets/ico_sound_on.png", 64)
 	_mute_btn.pressed.connect(_on_mute)
 	top_row.add_child(_mute_btn)
@@ -180,8 +200,8 @@ func _build_ui() -> void:
 		wrap.add_theme_constant_override("separation", 0)
 		wrap.alignment = BoxContainer.ALIGNMENT_CENTER
 		var holder := Control.new()
-		holder.custom_minimum_size = Vector2(72, 72)
-		var btn := _icon_button("res://assets/ico_%s.png" % typ, 72)
+		holder.custom_minimum_size = Vector2(60, 60)
+		var btn := _icon_button("res://assets/ico_%s.png" % typ, 60)
 		btn.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		btn.pressed.connect(_on_build_pressed.bind(typ))
 		holder.add_child(btn)
@@ -206,14 +226,28 @@ func _build_ui() -> void:
 		_build_labels[typ] = lab
 
 	row.add_child(_vsep())
-	_upgrade_btn = _icon_button("res://assets/ico_upgrade.png", 72)
+	for ukind in GameConfig.UNIT_ORDER:
+		var ubtn := _icon_button("res://assets/ico_%s.png" % ukind, 60)
+		ubtn.pressed.connect(_on_train.bind(ukind))
+		ubtn.visible = false
+		row.add_child(ubtn)
+		_train_btns[ukind] = ubtn
+	_ofrenda_btn = _icon_button("res://assets/ico_ofrenda.png", 60)
+	_ofrenda_btn.pressed.connect(_on_ofrenda)
+	_ofrenda_btn.visible = false
+	row.add_child(_ofrenda_btn)
+	_upgrade_btn = _icon_button("res://assets/ico_upgrade.png", 64)
 	_upgrade_btn.pressed.connect(_on_upgrade)
 	row.add_child(_upgrade_btn)
-	_cancel_btn = _icon_button("res://assets/ico_cancel.png", 64)
+	_cancel_btn = _icon_button("res://assets/ico_cancel.png", 56)
 	_cancel_btn.pressed.connect(_on_cancel)
 	row.add_child(_cancel_btn)
 
 	_build_offline_panel()
+	_build_raid_banner()
+	_build_raid_panel()
+	_build_muqui_panel()
+	_build_bestiary_panel()
 
 
 func _build_offline_panel() -> void:
@@ -283,10 +317,17 @@ func _chip(tex_path: String, key: String) -> VBoxContainer:
 	var cap := Label.new()
 	cap.add_theme_font_size_override("font_size", 11)
 	cap.add_theme_color_override("font_color", Color(0.8, 0.74, 0.62))
-	cap.text = "Pueblo" if key == "poblacion" else GameConfig.display_name(key)
+	if key == "poblacion":
+		cap.text = "Pueblo"
+	elif key == "defensa":
+		cap.text = "Defensa"
+	else:
+		cap.text = GameConfig.display_name(key)
 	box.add_child(cap)
 	if key == "poblacion":
 		_pop_label = lab
+	elif key == "defensa":
+		_army_label = lab
 	else:
 		_res_labels[key] = lab
 	return box
@@ -338,6 +379,8 @@ func _refresh() -> void:
 		else:
 			_res_labels[res].add_theme_color_override("font_color", Color(0.96, 0.91, 0.8))
 	_pop_label.text = "%d/%d" % [GameState.workers_used(), GameState.population_cap()]
+	if _army_label != null:
+		_army_label.text = "%d/%d" % [GameState.unit_count(), GameState.unit_cap()]
 
 	for typ in _build_buttons:
 		var btn: TextureButton = _build_buttons[typ]
@@ -358,9 +401,25 @@ func _refresh() -> void:
 	_upgrade_btn.visible = sel.x >= 0 and GameState.has_building(sel)
 	_upgrade_btn.modulate = Color.WHITE if can_up else _dim
 	_cancel_btn.visible = world.build_type != "" or sel.x >= 0
+	var show_train := false
+	var show_ofrenda := false
+	if sel.x >= 0:
+		var sb := GameState.building_at(sel)
+		if not sb.is_empty() and not bool(sb.get("constructing", false)):
+			show_train = sb["type"] == "kallanka"
+			show_ofrenda = sb["type"] == "templo"
+	for ukind in _train_btns:
+		var ubtn: TextureButton = _train_btns[ukind]
+		ubtn.visible = show_train
+		if show_train:
+			ubtn.modulate = Color.WHITE if GameState.train_reason(ukind) == "" else _dim
+	if _ofrenda_btn != null:
+		_ofrenda_btn.visible = show_ofrenda
+		_ofrenda_btn.modulate = Color.WHITE if GameState.ofrenda_reason() == "" else _dim
 	_fill_cost_row()
 	_refresh_quest()
 	_refresh_mute()
+	_refresh_raid_banner()
 
 
 func _refresh_quest() -> void:
@@ -399,6 +458,10 @@ func _fill_cost_row() -> void:
 		if not b.is_empty():
 			if bool(b.get("constructing", false)):
 				hint = "En obra"
+			elif b["type"] == "kallanka" and GameState.is_training():
+				hint = "Adiestrando %s" % GameConfig.display_name(GameState.training_type)
+			elif b["type"] == "templo" and GameState.ofrenda_calm > 0.0:
+				hint = "Ofrenda activa"
 			elif int(b["level"]) < GameConfig.max_level(b["type"]):
 				cost = GameConfig.cost_for(b["type"], int(b["level"]) + 1)
 				if not GameState.can_upgrade(world.selected_cell):
@@ -513,3 +576,337 @@ func _refresh_mute() -> void:
 func _on_mute() -> void:
 	AudioManager.toggle_mute()
 	_refresh_mute()
+
+
+func _text_button(text: String, w: int = 160) -> Button:
+	var btn := Button.new()
+	btn.text = text
+	btn.custom_minimum_size = Vector2(w, 44)
+	btn.add_theme_font_size_override("font_size", 16)
+	btn.add_theme_color_override("font_color", Color(0.96, 0.91, 0.8))
+	btn.add_theme_color_override("font_hover_color", Color(1, 0.95, 0.8))
+	btn.add_theme_color_override("font_pressed_color", Color(0.84, 0.66, 0.25))
+	btn.add_theme_stylebox_override("normal", _btn_style(Color(0.22, 0.14, 0.08, 0.96)))
+	btn.add_theme_stylebox_override("hover", _btn_style(Color(0.32, 0.22, 0.12, 0.98)))
+	btn.add_theme_stylebox_override("pressed", _btn_style(Color(0.18, 0.11, 0.06, 0.98)))
+	return btn
+
+
+func _btn_style(fill: Color) -> StyleBoxFlat:
+	var st := StyleBoxFlat.new()
+	st.bg_color = fill
+	st.border_color = Color(0.84, 0.66, 0.25, 0.9)
+	st.border_width_left = 2
+	st.border_width_top = 2
+	st.border_width_right = 2
+	st.border_width_bottom = 2
+	st.corner_radius_top_left = 10
+	st.corner_radius_top_right = 10
+	st.corner_radius_bottom_left = 10
+	st.corner_radius_bottom_right = 10
+	st.content_margin_left = 10
+	st.content_margin_right = 10
+	st.content_margin_top = 6
+	st.content_margin_bottom = 6
+	return st
+
+
+func _build_raid_banner() -> void:
+	_raid_banner = Panel.new()
+	_raid_banner.name = "RaidBanner"
+	_raid_banner.visible = false
+	_raid_banner.anchor_left = 0.5
+	_raid_banner.anchor_right = 0.5
+	_raid_banner.anchor_top = 0
+	_raid_banner.anchor_bottom = 0
+	_raid_banner.offset_left = -200
+	_raid_banner.offset_right = 200
+	_raid_banner.offset_top = 104
+	_raid_banner.offset_bottom = 154
+	_raid_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raid_banner.add_theme_stylebox_override("panel", _panel_style())
+	add_child(_raid_banner)
+	_raid_banner_lab = Label.new()
+	_raid_banner_lab.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_raid_banner_lab.offset_left = 8
+	_raid_banner_lab.offset_right = -8
+	_raid_banner_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_raid_banner_lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_raid_banner_lab.add_theme_font_size_override("font_size", 16)
+	_raid_banner_lab.add_theme_color_override("font_color", Color(0.96, 0.82, 0.55))
+	_raid_banner.add_child(_raid_banner_lab)
+
+
+func _build_raid_panel() -> void:
+	_raid_panel = _modal_panel("RaidPanel", 520, 360)
+	var col := _modal_col(_raid_panel)
+	_raid_title = Label.new()
+	_raid_title.add_theme_font_size_override("font_size", 22)
+	_raid_title.add_theme_color_override("font_color", Color(0.96, 0.91, 0.8))
+	_raid_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(_raid_title)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	col.add_child(row)
+	_raid_art = TextureRect.new()
+	_raid_art.custom_minimum_size = Vector2(160, 160)
+	_raid_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_raid_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	row.add_child(_raid_art)
+	var rcol := VBoxContainer.new()
+	rcol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(rcol)
+	_raid_body = Label.new()
+	_raid_body.add_theme_font_size_override("font_size", 15)
+	_raid_body.add_theme_color_override("font_color", Color(0.88, 0.82, 0.7))
+	_raid_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rcol.add_child(_raid_body)
+	_raid_power = Label.new()
+	_raid_power.add_theme_font_size_override("font_size", 18)
+	_raid_power.add_theme_color_override("font_color", Color(0.84, 0.66, 0.25))
+	rcol.add_child(_raid_power)
+	var defend := _text_button("Defender", 200)
+	defend.pressed.connect(_on_defend)
+	rcol.add_child(defend)
+
+
+func _build_muqui_panel() -> void:
+	_muqui_panel = _modal_panel("MuquiPanel", 520, 320)
+	var col := _modal_col(_muqui_panel)
+	var title := Label.new()
+	title.text = "El Muqui en la cantera"
+	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_color_override("font_color", Color(0.96, 0.91, 0.8))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(title)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	col.add_child(row)
+	var art := TextureRect.new()
+	art.texture = load("res://assets/leg_muqui.png")
+	art.custom_minimum_size = Vector2(140, 150)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	row.add_child(art)
+	var body := Label.new()
+	body.text = "Pide respeto a cambio de mineral. Puedes honrar el pacto con 8 de comida, o seguir extrayendo y asumir el riesgo."
+	body.add_theme_font_size_override("font_size", 15)
+	body.add_theme_color_override("font_color", Color(0.88, 0.82, 0.7))
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(body)
+	var actions := HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("separation", 16)
+	col.add_child(actions)
+	var honor := _text_button("Honrar el pacto", 200)
+	honor.pressed.connect(_on_muqui_honor)
+	actions.add_child(honor)
+	var refuse := _text_button("Seguir extrayendo", 200)
+	refuse.pressed.connect(_on_muqui_refuse)
+	actions.add_child(refuse)
+
+
+func _build_bestiary_panel() -> void:
+	_bestiary_panel = _modal_panel("BestiaryPanel", 560, 400)
+	var col := _modal_col(_bestiary_panel)
+	var title := Label.new()
+	title.text = "Bestiario de la ladera"
+	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_color_override("font_color", Color(0.96, 0.91, 0.8))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(title)
+	var hint := Label.new()
+	hint.text = "Relatos inspirados en leyendas del Perú, tratados con respeto, en un imperio de ficción."
+	hint.add_theme_font_size_override("font_size", 13)
+	hint.add_theme_color_override("font_color", Color(0.8, 0.74, 0.62))
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(hint)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(scroll)
+	_bestiary_list = VBoxContainer.new()
+	_bestiary_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bestiary_list.add_theme_constant_override("separation", 10)
+	scroll.add_child(_bestiary_list)
+	var close := _text_button("Cerrar", 140)
+	close.pressed.connect(func ():
+		AudioManager.play("ui")
+		_bestiary_panel.visible = false
+	)
+	col.add_child(close)
+
+
+func _modal_panel(pname: String, w: int, h: int) -> Panel:
+	var panel := Panel.new()
+	panel.name = pname
+	panel.visible = false
+	panel.anchor_left = 0.5
+	panel.anchor_right = 0.5
+	panel.anchor_top = 0.5
+	panel.anchor_bottom = 0.5
+	panel.offset_left = -w / 2
+	panel.offset_right = w / 2
+	panel.offset_top = -h / 2
+	panel.offset_bottom = h / 2
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.add_theme_stylebox_override("panel", _panel_style())
+	panel.z_index = 50
+	add_child(panel)
+	return panel
+
+
+func _modal_col(panel: Panel) -> VBoxContainer:
+	var col := VBoxContainer.new()
+	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	col.offset_left = 16
+	col.offset_right = -16
+	col.offset_top = 12
+	col.offset_bottom = -12
+	col.add_theme_constant_override("separation", 10)
+	panel.add_child(col)
+	return col
+
+
+func _refresh_raid_banner() -> void:
+	if _raid_banner == null:
+		return
+	if GameState.raid_phase == "warning":
+		_raid_banner.visible = true
+		_raid_banner_lab.text = "Se acerca un %s  (%ds)" % [
+			GameConfig.display_name(GameState.raid_kind),
+			int(ceili(GameState.raid_timer)),
+		]
+	else:
+		_raid_banner.visible = false
+
+
+func _on_raid_updated() -> void:
+	_refresh_raid_banner()
+	if GameState.raid_phase == "battle":
+		_show_raid()
+	else:
+		if _raid_panel != null:
+			_raid_panel.visible = false
+	_refresh()
+
+
+func _show_raid() -> void:
+	if _raid_panel == null:
+		return
+	var kind := GameState.raid_kind
+	_raid_title.text = "Incursión: %s" % GameConfig.display_name(kind)
+	var entry: Dictionary = GameConfig.LEGENDS.get(kind, {})
+	_raid_body.text = String(entry.get("lore", "Una presencia se acerca a la ladera."))
+	var path := "res://assets/leg_%s.png" % kind
+	if ResourceLoader.exists(path):
+		_raid_art.texture = load(path)
+	_refresh_raid_power()
+	_raid_panel.visible = true
+
+
+func _refresh_raid_power() -> void:
+	if _raid_power == null:
+		return
+	_raid_power.text = "Tu fuerza %d    Ellos %d    Toques %d/%d" % [
+		GameState.defense_power(),
+		GameState.raid_power,
+		GameState.raid_taps,
+		GameConfig.RAID_TAP_MAX,
+	]
+
+
+func _on_defend() -> void:
+	AudioManager.play("ui")
+	GameState.tap_defend()
+	_refresh_raid_power()
+
+
+func _show_muqui() -> void:
+	if _muqui_panel != null:
+		_muqui_panel.visible = true
+
+
+func _on_muqui_honor() -> void:
+	AudioManager.play("ui")
+	GameState.muqui_honor()
+	_muqui_panel.visible = false
+	_refresh()
+
+
+func _on_muqui_refuse() -> void:
+	AudioManager.play("ui")
+	GameState.muqui_refuse()
+	_muqui_panel.visible = false
+	_refresh()
+
+
+func _toggle_bestiary() -> void:
+	AudioManager.play("ui")
+	if _bestiary_panel.visible:
+		_bestiary_panel.visible = false
+		return
+	_fill_bestiary()
+	_bestiary_panel.visible = true
+
+
+func open_bestiary() -> void:
+	_fill_bestiary()
+	_bestiary_panel.visible = true
+
+
+func hide_legend_modals() -> void:
+	if _raid_panel:
+		_raid_panel.visible = false
+	if _muqui_panel:
+		_muqui_panel.visible = false
+	if _bestiary_panel:
+		_bestiary_panel.visible = false
+	if _raid_banner:
+		_raid_banner.visible = false
+
+
+func _fill_bestiary() -> void:
+	for c in _bestiary_list.get_children():
+		c.queue_free()
+	for id in GameConfig.LEGEND_ORDER:
+		var entry: Dictionary = GameConfig.LEGENDS[id]
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		var art := TextureRect.new()
+		art.custom_minimum_size = Vector2(72, 72)
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		var path := "res://assets/leg_%s.png" % id
+		if ResourceLoader.exists(path):
+			art.texture = load(path)
+		var unlocked := GameState.is_legend_unlocked(id)
+		art.modulate = Color.WHITE if unlocked else Color(0.15, 0.12, 0.1, 1)
+		row.add_child(art)
+		var col := VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var tlab := Label.new()
+		tlab.text = String(entry["title"]) if unlocked else "Sin revelar"
+		tlab.add_theme_font_size_override("font_size", 16)
+		tlab.add_theme_color_override("font_color", Color(0.96, 0.91, 0.8))
+		col.add_child(tlab)
+		var blab := Label.new()
+		blab.text = String(entry["lore"]) if unlocked else "Aún no se ha encontrado en la ladera."
+		blab.add_theme_font_size_override("font_size", 13)
+		blab.add_theme_color_override("font_color", Color(0.85, 0.8, 0.7))
+		blab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		col.add_child(blab)
+		row.add_child(col)
+		_bestiary_list.add_child(row)
+
+
+func _on_train(kind: String) -> void:
+	AudioManager.play("ui")
+	GameState.train(kind)
+	_refresh()
+
+
+func _on_ofrenda() -> void:
+	AudioManager.play("ui")
+	GameState.ofrenda()
+	_refresh()

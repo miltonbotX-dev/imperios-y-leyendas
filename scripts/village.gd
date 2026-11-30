@@ -14,6 +14,7 @@ var _max_zoom := 1.35
 var _day_t := 0.18
 const DAY_LEN := 240.0
 var _sky: ColorRect
+var _raid_sprite: Sprite2D
 
 
 func _ready() -> void:
@@ -26,8 +27,10 @@ func _ready() -> void:
 	camera.zoom = Vector2(0.85, 0.85)
 	_clamp_camera()
 	GameState.float_requested.connect(_on_float)
+	GameState.raid_updated.connect(_sync_raid_sprite)
 	AudioManager.start_music()
 	_setup_sky()
+	_setup_raid_sprite()
 	if _shots_dir != "":
 		await _run_shots()
 
@@ -205,17 +208,38 @@ func _burst(pos: Vector2, collect: bool) -> void:
 	get_tree().create_timer(0.8).timeout.connect(p.queue_free)
 
 
+func _setup_raid_sprite() -> void:
+	_raid_sprite = Sprite2D.new()
+	_raid_sprite.visible = false
+	_raid_sprite.z_index = 30
+	_raid_sprite.centered = true
+	add_child(_raid_sprite)
+
+
+func _sync_raid_sprite() -> void:
+	if _raid_sprite == null:
+		return
+	if GameState.raid_phase != "battle" and GameState.raid_phase != "warning":
+		_raid_sprite.visible = false
+		return
+	var path := "res://assets/leg_%s.png" % GameState.raid_kind
+	if ResourceLoader.exists(path):
+		_raid_sprite.texture = load(path)
+	_raid_sprite.position = world.cell_to_local(Vector2i(2, 2)) + Vector2(0, -40)
+	_raid_sprite.visible = true
+
+
 func _run_shots() -> void:
 	GameState.load_demo_village()
 	world.rebuild()
+	if hud.has_method("hide_legend_modals"):
+		hud.hide_legend_modals()
 	for child in hud.get_children():
-		if child is Panel and child.has_method("hide"):
-			# keep top/bottom/quest; hide the offline modal if it slipped through
-			if child.name == "OfflinePanel":
-				child.visible = false
+		if child is Panel and child.name == "OfflinePanel":
+			child.visible = false
 	var center: Vector2 = world.cell_to_local(Vector2i(4, 4))
 	camera.position = center
-	camera.zoom = Vector2(0.8, 0.8)
+	camera.zoom = Vector2(0.75, 0.75)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
@@ -224,16 +248,41 @@ func _run_shots() -> void:
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	_capture("03-objetivos.png")
-	world.set_build_mode("cantera")
+	# show a still-locked building? with centro 4 none are locked; show kallanka selected instead
+	world.clear_modes()
+	world.select_cell(Vector2i(4, 5))
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	_capture("04-bloqueo.png")
+	_capture("04-kallanka.png")
 	_day_t = 0.74
 	_update_sky()
 	world.clear_modes()
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	_capture("05-noche.png")
+	_day_t = 0.18
+	_update_sky()
+	GameState.force_raid_for_shots("ukuku")
+	_sync_raid_sprite()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_capture("06-incursion.png")
+	if hud.has_method("hide_legend_modals"):
+		hud.hide_legend_modals()
+	_raid_sprite.visible = false
+	if hud.has_method("open_bestiary"):
+		hud.open_bestiary()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_capture("07-bestiario.png")
+	if hud.has_method("hide_legend_modals"):
+		hud.hide_legend_modals()
+	GameState.force_muqui_for_shots()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_capture("08-muqui.png")
+	if hud.has_method("hide_legend_modals"):
+		hud.hide_legend_modals()
 	print("shots done, quitting")
 	await get_tree().create_timer(0.2).timeout
 	get_tree().quit()

@@ -7,10 +7,13 @@ signal toast_requested(text: String)
 signal float_requested(cell: Vector2i, text: String, color: Color)
 signal offline_report(report: Dictionary)
 signal sfx_needed(kind: String)
+signal raid_updated
+signal muqui_event
+signal bestiary_changed
 
 const SAVE_PATH := "user://save.json"
 const SAVE_PATH_LEGACY := "user://save_v01.json"
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3
 
 var resources: Dictionary = {}
 var buildings: Array = []
@@ -18,6 +21,26 @@ var quests_done: Array = []
 var collected_total: Dictionary = {"comida": 0, "piedra": 0, "lana": 0}
 var last_save_unix: int = 0
 var pending_offline: Dictionary = {}
+
+var units: Dictionary = {"guerrero": 0, "hondero": 0}
+var training_type: String = ""
+var train_left: float = 0.0
+var train_time: float = 0.0
+var raid_wave: int = 0
+var raid_wins: int = 0
+var raid_timer: float = 0.0
+var raid_phase: String = "idle"
+var raid_kind: String = ""
+var raid_power: int = 0
+var raid_taps: int = 0
+var raid_elapsed: float = 0.0
+var ofrenda_calm: float = 0.0
+var ofrendas_done: int = 0
+var muqui_cd: float = 0.0
+var muqui_pending: bool = false
+var bestiary: Array = []
+var play_time: float = 0.0
+var raids_ready := false
 
 
 func _is_shot_mode() -> bool:
@@ -41,6 +64,7 @@ func new_game() -> void:
 	pending_offline = {}
 	buildings = [_make_building("centro", GameConfig.START_CELL, 1, false)]
 	last_save_unix = int(Time.get_unix_time_from_system())
+	_reset_legends()
 	_backfill_quests()
 	state_changed.emit()
 	hud_changed.emit()
@@ -306,6 +330,8 @@ func collect(cell: Vector2i) -> int:
 	b["ready"] = int(b["ready"]) - got
 	float_requested.emit(cell, "+%d" % got, Color(0.85, 0.95, 0.6))
 	sfx_needed.emit("collect")
+	if typ == "cantera":
+		_maybe_muqui()
 	hud_changed.emit()
 	_check_quests()
 	save()
@@ -342,11 +368,12 @@ func tick(delta: float) -> void:
 			b["progress"] = 0.0
 			b["ready"] = GameConfig.yield_for(typ, b["level"])
 			hud = true
+	var legends := _tick_legends(delta)
 	if structure:
 		_check_quests()
 		state_changed.emit()
 		save()
-	if hud:
+	if hud or legends:
 		hud_changed.emit()
 		if not structure:
 			save()
@@ -381,6 +408,16 @@ func _quest_satisfied(id: String) -> bool:
 			return count_type("corral") >= 1
 		"upgrade_anden":
 			return count_type("anden", 2) >= 1
+		"templo1":
+			return count_type("templo") >= 1
+		"ofrenda1":
+			return ofrendas_done >= 1
+		"kallanka1":
+			return count_type("kallanka") >= 1
+		"train1":
+			return unit_count() >= 1
+		"raid1":
+			return raid_wins >= 1
 		_:
 			return false
 
@@ -481,6 +518,19 @@ func save() -> void:
 		"quests_done": quests_done,
 		"last_save_unix": last_save_unix,
 		"buildings": [],
+		"units": units.duplicate(),
+		"training_type": training_type,
+		"train_left": train_left,
+		"train_time": train_time,
+		"raid_wave": raid_wave,
+		"raid_wins": raid_wins,
+		"raid_timer": raid_timer,
+		"raid_phase": "idle" if raid_phase == "battle" else raid_phase,
+		"ofrenda_calm": ofrenda_calm,
+		"ofrendas_done": ofrendas_done,
+		"muqui_cd": muqui_cd,
+		"bestiary": bestiary.duplicate(),
+		"play_time": play_time,
 	}
 	for b in buildings:
 		data["buildings"].append({
@@ -551,6 +601,7 @@ func _load_from_disk() -> bool:
 	if buildings.is_empty():
 		return false
 	_migrate_from_v1(ver)
+	_load_legends(data)
 	_backfill_quests()
 	state_changed.emit()
 	hud_changed.emit()
@@ -599,16 +650,21 @@ func _backfill_quests() -> void:
 
 
 func load_demo_village() -> void:
-	resources = {"comida": 34, "piedra": 26, "lana": 14}
-	collected_total = {"comida": 12, "piedra": 5, "lana": 0}
-	quests_done = ["anden1", "collect_comida", "vivienda1"]
+	_reset_legends()
+	resources = {"comida": 48, "piedra": 36, "lana": 22}
+	collected_total = {"comida": 20, "piedra": 12, "lana": 6}
+	quests_done = ["anden1", "collect_comida", "vivienda1", "centro2", "qollqa1", "cantera_gate", "cantera1", "corral_gate"]
 	pending_offline = {}
 	buildings = [
-		_make_building("centro", Vector2i(4, 4), 2, false),
+		_make_building("centro", Vector2i(4, 4), 4, false),
 		_make_building("vivienda", Vector2i(5, 3), 1, false),
 		_make_building("anden", Vector2i(3, 4), 2, false),
 		_make_building("anden", Vector2i(3, 5), 1, true),
 		_make_building("qollqa", Vector2i(5, 4), 1, false),
+		_make_building("cantera", Vector2i(6, 4), 1, false),
+		_make_building("corral", Vector2i(5, 5), 1, false),
+		_make_building("templo", Vector2i(4, 3), 1, false),
+		_make_building("kallanka", Vector2i(4, 5), 1, false),
 	]
 	var a := building_at(Vector2i(3, 4))
 	if not a.is_empty():
@@ -617,7 +673,376 @@ func load_demo_village() -> void:
 	if not building.is_empty():
 		building["construct_left"] = 3.0
 		building["construct_time"] = 8.0
+	units = {"guerrero": 1, "hondero": 1}
+	ofrendas_done = 1
+	bestiary = ["ukuku", "muqui"]
 	_backfill_quests()
 	state_changed.emit()
 	hud_changed.emit()
 	quest_changed.emit()
+	bestiary_changed.emit()
+
+
+func _reset_legends() -> void:
+	units = {"guerrero": 0, "hondero": 0}
+	training_type = ""
+	train_left = 0.0
+	train_time = 0.0
+	raid_wave = 0
+	raid_wins = 0
+	raid_timer = 0.0
+	raid_phase = "idle"
+	raid_kind = ""
+	raid_power = 0
+	raid_taps = 0
+	raid_elapsed = 0.0
+	ofrenda_calm = 0.0
+	ofrendas_done = 0
+	muqui_cd = 0.0
+	muqui_pending = false
+	bestiary = []
+	play_time = 0.0
+	raids_ready = false
+
+
+func _load_legends(data: Dictionary) -> void:
+	_reset_legends()
+	var src: Dictionary = data.get("units", {})
+	units["guerrero"] = int(src.get("guerrero", 0))
+	units["hondero"] = int(src.get("hondero", 0))
+	training_type = String(data.get("training_type", ""))
+	train_left = float(data.get("train_left", 0.0))
+	train_time = float(data.get("train_time", 0.0))
+	raid_wave = int(data.get("raid_wave", 0))
+	raid_wins = int(data.get("raid_wins", 0))
+	raid_timer = float(data.get("raid_timer", 0.0))
+	raid_phase = String(data.get("raid_phase", "idle"))
+	if raid_phase == "battle":
+		raid_phase = "idle"
+	ofrenda_calm = float(data.get("ofrenda_calm", 0.0))
+	ofrendas_done = int(data.get("ofrendas_done", 0))
+	muqui_cd = float(data.get("muqui_cd", 0.0))
+	play_time = float(data.get("play_time", 0.0))
+	bestiary = []
+	for id in data.get("bestiary", []):
+		bestiary.append(String(id))
+
+
+func unit_count() -> int:
+	return int(units.get("guerrero", 0)) + int(units.get("hondero", 0))
+
+
+func unit_cap() -> int:
+	var lv := 0
+	for b in buildings:
+		if b["type"] == "kallanka":
+			lv = maxi(lv, _effective_level(b))
+	return GameConfig.unit_cap_for(lv)
+
+
+func army_power() -> int:
+	var p := centro_level()
+	p += int(units.get("guerrero", 0)) * GameConfig.unit_power("guerrero")
+	p += int(units.get("hondero", 0)) * GameConfig.unit_power("hondero")
+	if ofrenda_calm > 0.0:
+		p += 2
+	return p
+
+
+func has_kallanka() -> bool:
+	return count_type("kallanka") >= 1
+
+
+func has_templo() -> bool:
+	return count_type("templo") >= 1
+
+
+func is_training() -> bool:
+	return training_type != "" and train_left > 0.0
+
+
+func train_reason(kind: String) -> String:
+	if not GameConfig.UNITS.has(kind):
+		return "No se puede entrenar"
+	if not has_kallanka():
+		return "Necesitas una kallanka"
+	var kall := {}
+	for b in buildings:
+		if b["type"] == "kallanka":
+			kall = b
+			break
+	if not kall.is_empty() and bool(kall.get("constructing", false)):
+		return "La kallanka aún se construye"
+	if is_training():
+		return "Ya hay un recluta en adiestramiento"
+	if unit_count() >= unit_cap():
+		return "Cupo de defensores lleno"
+	if not can_afford(GameConfig.unit_cost(kind)):
+		return "Faltan recursos"
+	return ""
+
+
+func train(kind: String) -> bool:
+	var reason := train_reason(kind)
+	if reason != "":
+		toast_requested.emit(reason)
+		sfx_needed.emit("alert")
+		return false
+	_pay(GameConfig.unit_cost(kind))
+	training_type = kind
+	train_time = GameConfig.unit_time(kind)
+	train_left = train_time
+	toast_requested.emit("Entrenando %s" % GameConfig.display_name(kind))
+	sfx_needed.emit("build")
+	hud_changed.emit()
+	save()
+	return true
+
+
+func ofrenda_reason() -> String:
+	if not has_templo():
+		return "Necesitas un templo"
+	var tem := {}
+	for b in buildings:
+		if b["type"] == "templo":
+			tem = b
+			break
+	if not tem.is_empty() and bool(tem.get("constructing", false)) and int(tem.get("pending_level", 1)) == 1:
+		return "El templo aún se construye"
+	if ofrenda_calm > 30.0:
+		return "La ofrenda aún resuena"
+	if not can_afford(GameConfig.OFRENDA_COST):
+		return "Faltan recursos"
+	return ""
+
+
+func ofrenda() -> bool:
+	var reason := ofrenda_reason()
+	if reason != "":
+		toast_requested.emit(reason)
+		sfx_needed.emit("alert")
+		return false
+	_pay(GameConfig.OFRENDA_COST)
+	ofrenda_calm = GameConfig.OFRENDA_CALM
+	ofrendas_done += 1
+	if raid_phase == "idle":
+		raid_timer += 40.0
+	toast_requested.emit("Los Apus escuchan")
+	sfx_needed.emit("quest")
+	var cell := GameConfig.START_CELL
+	for b in buildings:
+		if b["type"] == "templo":
+			cell = b["cell"]
+			break
+	float_requested.emit(cell, "Ofrenda", Color(0.95, 0.82, 0.4))
+	_check_quests()
+	hud_changed.emit()
+	save()
+	return true
+
+
+func is_legend_unlocked(id: String) -> bool:
+	return id in bestiary
+
+
+func unlock_legend(id: String) -> void:
+	if id == "" or id in bestiary:
+		return
+	# Chullachaqui stays locked until later content; do not auto-unlock here
+	if not GameConfig.LEGENDS.has(id):
+		return
+	bestiary.append(id)
+	bestiary_changed.emit()
+
+
+func _maybe_muqui() -> void:
+	if _is_shot_mode():
+		return
+	if muqui_pending or muqui_cd > 0.0:
+		return
+	if randf() > 0.30:
+		return
+	muqui_pending = true
+	muqui_cd = 100.0
+	unlock_legend("muqui")
+	sfx_needed.emit("alert")
+	muqui_event.emit()
+
+
+func muqui_honor() -> void:
+	if not muqui_pending:
+		return
+	muqui_pending = false
+	var cost := {"comida": 8}
+	if can_afford(cost):
+		_pay(cost)
+		_grant({"piedra": 16}, GameConfig.START_CELL)
+		toast_requested.emit("El Muqui acepta el pacto")
+		sfx_needed.emit("quest")
+	else:
+		toast_requested.emit("No hay comida para el pacto")
+		sfx_needed.emit("alert")
+		_muqui_refuse_result()
+	hud_changed.emit()
+	save()
+
+
+func muqui_refuse() -> void:
+	if not muqui_pending:
+		return
+	muqui_pending = false
+	_muqui_refuse_result()
+	hud_changed.emit()
+	save()
+
+
+func _muqui_refuse_result() -> void:
+	if randf() < 0.5:
+		_grant({"piedra": 4}, GameConfig.START_CELL)
+		toast_requested.emit("El cerro calla, por ahora")
+	else:
+		var lost: int = mini(6, amount("piedra"))
+		if lost > 0:
+			resources["piedra"] = amount("piedra") - lost
+			toast_requested.emit("La cantera se queja (-%d Piedra)" % lost)
+		else:
+			toast_requested.emit("La cantera se queda en silencio")
+		sfx_needed.emit("alert")
+		for b in buildings:
+			if b["type"] == "cantera":
+				b["ready"] = 0
+				b["progress"] = 0.0
+
+
+func _tick_legends(delta: float) -> bool:
+	var changed := false
+	play_time += delta
+	if ofrenda_calm > 0.0:
+		ofrenda_calm = maxf(ofrenda_calm - delta, 0.0)
+	if muqui_cd > 0.0:
+		muqui_cd = maxf(muqui_cd - delta, 0.0)
+	if is_training():
+		train_left = maxf(train_left - delta, 0.0)
+		if train_left <= 0.0:
+			var kind := training_type
+			training_type = ""
+			train_left = 0.0
+			if unit_count() < unit_cap():
+				units[kind] = int(units.get(kind, 0)) + 1
+			toast_requested.emit("%s listo" % GameConfig.display_name(kind))
+			sfx_needed.emit("ready")
+			_check_quests()
+			changed = true
+	_tick_raid(delta)
+	if raid_phase != "idle":
+		changed = true
+	return changed
+
+
+func _tick_raid(delta: float) -> void:
+	if _is_shot_mode():
+		return
+	if centro_level() < 3:
+		return
+	if raid_phase == "battle":
+		raid_elapsed += delta
+		if raid_elapsed >= GameConfig.RAID_BATTLE:
+			resolve_raid()
+		return
+	if raid_timer <= 0.0 and raid_phase == "idle":
+		raid_timer = GameConfig.RAID_FIRST if raid_wave == 0 else GameConfig.RAID_PERIOD
+		if ofrenda_calm > 0.0:
+			raid_timer += 40.0
+	raid_timer = maxf(raid_timer - delta, 0.0)
+	if raid_phase == "idle" and raid_timer <= GameConfig.RAID_WARN and raid_timer > 0.0:
+		_begin_raid_warning()
+	elif raid_phase == "warning" and raid_timer <= 0.0:
+		_begin_raid_battle()
+
+
+func _pick_raid_kind() -> String:
+	if raid_wins >= 3 and centro_level() >= 4:
+		return "amaru"
+	return "ukuku"
+
+
+func _begin_raid_warning() -> void:
+	raid_phase = "warning"
+	raid_kind = _pick_raid_kind()
+	unlock_legend(raid_kind)
+	toast_requested.emit("Se acerca un %s" % GameConfig.display_name(raid_kind))
+	sfx_needed.emit("alert")
+	raid_updated.emit()
+
+
+func _begin_raid_battle() -> void:
+	raid_phase = "battle"
+	raid_kind = _pick_raid_kind() if raid_kind == "" else raid_kind
+	raid_power = GameConfig.raid_power_for(raid_kind, raid_wave)
+	raid_taps = 0
+	raid_elapsed = 0.0
+	unlock_legend(raid_kind)
+	toast_requested.emit("Incursión: %s" % GameConfig.display_name(raid_kind))
+	sfx_needed.emit("alert")
+	raid_updated.emit()
+
+
+func tap_defend() -> void:
+	if raid_phase != "battle":
+		return
+	if raid_taps >= GameConfig.RAID_TAP_MAX:
+		return
+	raid_taps += 1
+	sfx_needed.emit("ui")
+	raid_updated.emit()
+
+
+func defense_power() -> int:
+	return army_power() + raid_taps
+
+
+func resolve_raid() -> void:
+	if raid_phase != "battle":
+		return
+	var mine := defense_power()
+	var won := mine >= raid_power
+	var kind := raid_kind
+	raid_phase = "idle"
+	raid_kind = ""
+	raid_elapsed = 0.0
+	raid_timer = GameConfig.RAID_PERIOD
+	if ofrenda_calm > 0.0:
+		raid_timer += 30.0
+	raid_wave += 1
+	if won:
+		raid_wins += 1
+		_grant(GameConfig.raid_reward_for(kind), GameConfig.START_CELL)
+		toast_requested.emit("El ayllu resiste al %s" % GameConfig.display_name(kind))
+		sfx_needed.emit("quest")
+	else:
+		for k in GameConfig.RESOURCE_ORDER:
+			var take: int = mini(maxi(int(amount(k) * 0.2), 3), amount(k))
+			if take > 0:
+				resources[k] = amount(k) - take
+		toast_requested.emit("El %s se llevó parte de la cosecha" % GameConfig.display_name(kind))
+		sfx_needed.emit("alert")
+	_check_quests()
+	hud_changed.emit()
+	raid_updated.emit()
+	save()
+
+
+func force_raid_for_shots(kind: String = "ukuku") -> void:
+	raid_kind = kind
+	raid_phase = "battle"
+	raid_power = GameConfig.raid_power_for(kind, 0)
+	raid_taps = 2
+	raid_elapsed = 1.0
+	unlock_legend(kind)
+	raid_updated.emit()
+
+
+func force_muqui_for_shots() -> void:
+	muqui_pending = true
+	unlock_legend("muqui")
+	muqui_event.emit()

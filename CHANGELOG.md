@@ -1,5 +1,15 @@
 # Registro de versiones — Imperios y Leyendas
 
+## v0.5.0 — Leyendas y defensa
+
+- Kallanka (unica, desde centro 4) para entrenar guerreros y honderos, con cupo segun su nivel y barra de adiestramiento.
+- Templo de ofrendas (unico, desde centro 3): una ofrenda calma las leyendas un rato y retrasa la siguiente incursión.
+- Incursiones periodicas del Ukuku cuando el centro llega a nivel 3; se defiende sola o tocando Defender. Si se pierde, se lleva parte de la cosecha; si se gana, hay premio.
+- Tras varias victorias aparece el Amaru como desafio mayor.
+- Evento del Muqui al recoger en la cantera: honrar el pacto o seguir extrayendo, con riesgo.
+- Bestiario con relatos breves y respetuosos (Ukuku, Muqui, Amaru; el Chullachaqui queda evocado y sin encuentro).
+- Seis objetivos nuevos al final de la guia. La partida se guarda en version 3, compatible con partidas de v0.2-v0.4.
+
 ## v0.4.0 — Graficos
 
 - Edificios isométricos mas consistentes (vivienda, anden, qollqa, cantera, corral y centro) con tres o cinco niveles.

@@ -2,7 +2,7 @@ extends Node
 ## Single source of truth for the public name. Also set in project.godot and the Android export preset.
 
 const GAME_NAME := "Imperios y Leyendas"
-const GAME_VERSION := "0.4.0"
+const GAME_VERSION := "0.5.0"
 const PACKAGE_NAME := "dev.miltonbotx.imperiosyleyendas"
 
 const COLS := 9
@@ -27,9 +27,17 @@ const DISPLAY_NAME := {
 	"qollqa": "Qollqa",
 	"cantera": "Cantera",
 	"corral": "Corral",
+	"kallanka": "Kallanka",
+	"templo": "Templo",
 	"comida": "Comida",
 	"piedra": "Piedra",
 	"lana": "Lana",
+	"guerrero": "Guerrero",
+	"hondero": "Hondero",
+	"ukuku": "Ukuku",
+	"muqui": "Muqui",
+	"amaru": "Amaru",
+	"chullachaqui": "Chullachaqui",
 }
 
 ## Minimum centro level required to place each building.
@@ -40,6 +48,8 @@ const UNLOCK_AT := {
 	"qollqa": 2,
 	"cantera": 3,
 	"corral": 4,
+	"templo": 3,
+	"kallanka": 4,
 }
 
 const BUILDINGS := {
@@ -109,9 +119,31 @@ const BUILDINGS := {
 		"max_level": 3,
 		"cost": {"comida": 14, "piedra": 12, "lana": 6},
 	},
+	"kallanka": {
+		"produces": "",
+		"population": 0,
+		"storage": 0,
+		"workers": 1,
+		"period": 0.0,
+		"yield": 0,
+		"unique": true,
+		"max_level": 3,
+		"cost": {"comida": 20, "piedra": 28, "lana": 8},
+	},
+	"templo": {
+		"produces": "",
+		"population": 0,
+		"storage": 0,
+		"workers": 1,
+		"period": 0.0,
+		"yield": 0,
+		"unique": true,
+		"max_level": 3,
+		"cost": {"comida": 14, "piedra": 22, "lana": 6},
+	},
 }
 
-const BUILD_ORDER := ["vivienda", "anden", "qollqa", "cantera", "corral"]
+const BUILD_ORDER := ["vivienda", "anden", "qollqa", "cantera", "corral", "templo", "kallanka"]
 
 const BLOCKED_CELLS := [
 	Vector2i(0, 0), Vector2i(8, 0), Vector2i(0, 8), Vector2i(8, 8),
@@ -184,7 +216,74 @@ const QUESTS := [
 		"desc": "Mejora un andén al nivel 2.",
 		"reward": {"comida": 12},
 	},
+	{
+		"id": "templo1",
+		"title": "La mesa de los Apus",
+		"desc": "Construye el templo de ofrendas.",
+		"reward": {"comida": 8, "lana": 4},
+	},
+	{
+		"id": "ofrenda1",
+		"title": "Honrar la ladera",
+		"desc": "Haz una ofrenda en el templo.",
+		"reward": {"piedra": 8},
+	},
+	{
+		"id": "kallanka1",
+		"title": "Casa de los defensores",
+		"desc": "Construye una kallanka.",
+		"reward": {"comida": 10, "lana": 6},
+	},
+	{
+		"id": "train1",
+		"title": "Primera guardia",
+		"desc": "Entrena un guerrero o un hondero.",
+		"reward": {"comida": 8},
+	},
+	{
+		"id": "raid1",
+		"title": "Proteger el ayllu",
+		"desc": "Rechaza una incursión.",
+		"reward": {"piedra": 12, "lana": 6},
+	},
 ]
+
+const UNITS := {
+	"guerrero": {"cost": {"comida": 10, "lana": 4, "piedra": 0}, "time": 8.0, "power": 4},
+	"hondero": {"cost": {"comida": 8, "lana": 6, "piedra": 0}, "time": 9.0, "power": 3},
+}
+
+const UNIT_ORDER := ["guerrero", "hondero"]
+
+const OFRENDA_COST := {"comida": 10, "lana": 4, "piedra": 0}
+const OFRENDA_CALM := 80.0
+const RAID_FIRST := 70.0
+const RAID_PERIOD := 140.0
+const RAID_WARN := 18.0
+const RAID_BATTLE := 7.0
+const RAID_TAP_MAX := 10
+
+const LEGENDS := {
+	"ukuku": {
+		"title": "Ukuku",
+		"lore": "El ukuku es un ser de las laderas nevadas, a la vez oso y gente. En las fiestas andinas se le recuerda con respeto. Aquí baja a probar la fuerza del ayllu, como un desafío de la montaña, no como un monstruo de cuento.",
+	},
+	"muqui": {
+		"title": "Muqui",
+		"lore": "El muqui habita los socavones. Los mineros de la sierra cuentan que pide respeto y ofrenda a cambio del mineral. Si se rompe el pacto, la piedra se niega o el cerro se queja.",
+	},
+	"amaru": {
+		"title": "Amaru",
+		"lore": "El amaru es una serpiente sagrada de lagunas y valles. Su paso puede ser tormenta o fertilidad. En este imperio de ficción aparece para recordar que el agua y la tierra no se toman a la ligera.",
+	},
+	"chullachaqui": {
+		"title": "Chullachaqui",
+		"lore": "Guardián de la selva, de pies desiguales, que puede tomar la forma de un conocido y extraviar a quien no respeta el monte. En esta versión solo se le evoca en el bestiario; su encuentro queda para más adelante.",
+	},
+}
+
+const LEGEND_ORDER := ["ukuku", "muqui", "amaru", "chullachaqui"]
+
 
 
 func display_name(key: String) -> String:
@@ -255,3 +354,33 @@ func required_centro_for_level(_type: String, to_level: int) -> int:
 	if to_level == 2:
 		return 2
 	return 3
+
+
+func unit_cost(kind: String) -> Dictionary:
+	return UNITS[kind]["cost"]
+
+
+func unit_time(kind: String) -> float:
+	return float(UNITS[kind]["time"])
+
+
+func unit_power(kind: String) -> int:
+	return int(UNITS[kind]["power"])
+
+
+func unit_cap_for(kallanka_level: int) -> int:
+	if kallanka_level <= 0:
+		return 0
+	return 2 + kallanka_level * 2
+
+
+func raid_power_for(kind: String, wave: int) -> int:
+	if kind == "amaru":
+		return 14 + wave * 2
+	return 5 + wave * 3
+
+
+func raid_reward_for(kind: String) -> Dictionary:
+	if kind == "amaru":
+		return {"comida": 18, "piedra": 16, "lana": 8}
+	return {"comida": 8, "piedra": 8, "lana": 4}
