@@ -1,5 +1,12 @@
 # Registro de versiones — Imperios y Leyendas
 
+## v0.10.0 — Segundo pase de arte
+
+- Kallanka redibujada como un salón alargado, no como una casa con bandera.
+- Aldeanos y llamas más grandes y legibles.
+- Humo en viviendas, tambo, kallanka y centro; un brillo de agua en andenes y orillas.
+- Logo de arranque retocado y paneles un poco más sólidos.
+
 ## v0.9.0 — Combate en el mapa
 
 - Las incursiones se pelean a la vista: guerreros se acercan, honderos lanzan piedras, y el kuraka (si el centro está en nivel 4 o más) sale con ellos.

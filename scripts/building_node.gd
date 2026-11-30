@@ -11,6 +11,10 @@ var _bar_fg: ColorRect
 var _status: Label
 var _pips: Node2D
 var _bubble_tween: Tween
+var _fx: Sprite2D
+var _fx_kind := ""
+var _fx_frame := 0
+var _fx_t := 0.0
 
 
 func setup(data: Dictionary) -> void:
@@ -51,6 +55,7 @@ func setup(data: Dictionary) -> void:
 	_status.add_theme_color_override("font_color", Color(0.96, 0.91, 0.8))
 	add_child(_status)
 	_sync(data)
+	_setup_fx()
 
 
 func _rebuild_pips(lv: int) -> void:
@@ -87,6 +92,7 @@ func _process(_delta: float) -> void:
 	if b.is_empty():
 		return
 	_sync(b)
+	_process_fx(_delta)
 
 
 func _sync(data: Dictionary) -> void:
@@ -161,3 +167,40 @@ func _bubble_height(tex_h: float) -> void:
 	if _bubble == null:
 		return
 	_bubble.position = Vector2(0, -tex_h * 0.55 - 20.0)
+
+
+
+func _setup_fx() -> void:
+	if type in ["vivienda", "tambo", "kallanka", "centro", "claro"]:
+		_fx_kind = "smoke"
+	elif type in ["anden", "orilla"]:
+		_fx_kind = "water"
+	else:
+		return
+	_fx = Sprite2D.new()
+	_fx.centered = true
+	_fx.z_index = 6
+	if _fx_kind == "smoke":
+		_fx.position = Vector2(18, -110)
+	else:
+		_fx.position = Vector2(0, -28)
+	add_child(_fx)
+	_set_fx_frame(0)
+
+
+func _set_fx_frame(i: int) -> void:
+	if _fx == null or _fx_kind == "":
+		return
+	var path := "res://assets/fx_%s_%d.png" % [_fx_kind, i]
+	if ResourceLoader.exists(path):
+		_fx.texture = load(path)
+
+
+func _process_fx(delta: float) -> void:
+	if _fx == null:
+		return
+	_fx_t += delta
+	if _fx_t >= 0.22:
+		_fx_t = 0.0
+		_fx_frame = (_fx_frame + 1) % 4
+		_set_fx_frame(_fx_frame)

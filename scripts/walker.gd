@@ -19,8 +19,8 @@ func setup(kind_name: String, start: Vector2, world, brown: bool = false) -> voi
 	position = start
 	_sprite = Sprite2D.new()
 	_sprite.centered = true
-	_sprite.offset = Vector2(0, -22)
-	_sprite.scale = Vector2(1.05, 1.05)
+	_sprite.offset = Vector2(0, -28)
+	_sprite.scale = Vector2(0.92, 0.92)
 	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	add_child(_sprite)
 	z_as_relative = true

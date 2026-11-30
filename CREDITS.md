@@ -31,3 +31,5 @@ El tambo, los tramos de camino y el chaski de v0.7 son obra original de este jue
 El arte de la ceja de selva, la Yacumama y el Supay de v0.8 es original de este juego.
 
 Las figuras de guerreros, honderos y el kuraka de v0.9 son obra original de este juego.
+
+La kallanka redibujada, los aldeanos y llamas mas grandes, el humo, el agua de los andenes y el logo de arranque de v0.10 son obra original de este juego.

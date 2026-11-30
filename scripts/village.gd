@@ -235,8 +235,8 @@ func _run_shots() -> void:
 	var center: Vector2 = world.cell_to_local(Vector2i(4, 4))
 	camera.position = center
 	camera.zoom = Vector2(0.75, 0.75)
-	await get_tree().process_frame
-	await get_tree().process_frame
+	for i in 8:
+		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	_capture("02-aldea.png")
 	world.set_build_mode("anden")
@@ -249,6 +249,15 @@ func _run_shots() -> void:
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	_capture("04-kallanka.png")
+	world.clear_modes()
+	camera.position = world.cell_to_local(Vector2i(3, 4))
+	camera.zoom = Vector2(1.15, 1.15)
+	for i in 10:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_capture("17-arte.png")
+	camera.position = center
+	camera.zoom = Vector2(0.75, 0.75)
 	_day_t = 0.74
 	_update_sky()
 	world.clear_modes()
