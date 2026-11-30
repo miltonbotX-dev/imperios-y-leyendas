@@ -1,5 +1,14 @@
 # Registro de versiones — Imperios y Leyendas
 
+## v0.11.0 — Ritmo, peso y barrido final
+
+- Simulación de partidas largas (sesión seguida de 90 min y 3 días casuales). Se ajustaron costos, almacén y desbloqueos para que el primer día llegue a la ceja de selva y al Supay.
+- El centro ya no deja al jugador sin piedra ni lana a mitad de los primeros objetivos. El corral se abre en el centro 3. El almacén base cubre la cosecha inicial.
+- Las leyendas del río pueden aparecer aunque las qollqas estén llenas. Empezar de cero desde la selva vuelve a crear el ayllu en la sierra.
+- El APK se exporta en modo release con la misma clave de depuración (arm64 y 32 bits). Baja de unos 56 MiB a unos 51 MiB.
+- Script: `godot -- --sim=/tmp/sim-balance.txt`
+
+
 ## v0.10.0 — Segundo pase de arte
 
 - Kallanka redibujada como un salón alargado, no como una casa con bandera.

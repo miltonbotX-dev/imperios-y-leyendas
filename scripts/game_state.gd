@@ -50,6 +50,7 @@ var _connected: Dictionary = {}
 var _connected_selva: Dictionary = {}
 var current_region := "sierra"
 var selva_unlocked := false
+var sim_mode := false
 var selva_visited := false
 var selva_time := 0.0
 var yacumama_seen := false
@@ -61,6 +62,13 @@ var yacumama_cd := 0.0
 var chulla_cd := 0.0
 
 
+func _is_sim_mode() -> bool:
+	for a in OS.get_cmdline_user_args():
+		if a == "--sim" or a.begins_with("--sim="):
+			return true
+	return false
+
+
 func _is_shot_mode() -> bool:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shots="):
@@ -69,6 +77,10 @@ func _is_shot_mode() -> bool:
 
 
 func _ready() -> void:
+	sim_mode = _is_sim_mode()
+	if sim_mode:
+		new_game()
+		return
 	if not _load_from_disk():
 		new_game()
 	elif not _is_shot_mode():
@@ -76,13 +88,14 @@ func _ready() -> void:
 
 
 func new_game() -> void:
+	_reset_legends()
+	current_region = "sierra"
 	resources = GameConfig.START_RESOURCES.duplicate()
 	collected_total = {"comida": 0, "piedra": 0, "lana": 0, "madera": 0}
 	quests_done = []
 	pending_offline = {}
 	buildings = [_make_building("centro", GameConfig.START_CELL, 1, false)]
 	last_save_unix = int(Time.get_unix_time_from_system())
-	_reset_legends()
 	_recompute_network()
 	_backfill_quests()
 	state_changed.emit()
@@ -358,16 +371,18 @@ func collect(cell: Vector2i) -> int:
 	if produces == "" or int(b["ready"]) <= 0:
 		return 0
 	var space: int = storage_cap() - amount(produces)
+	var got := 0
 	if space <= 0:
 		toast_requested.emit("Qollqas llenas")
 		sfx_needed.emit("alert")
-		return 0
-	var got: int = mini(int(b["ready"]), space)
-	resources[produces] = amount(produces) + got
-	collected_total[produces] = int(collected_total.get(produces, 0)) + got
-	b["ready"] = int(b["ready"]) - got
-	float_requested.emit(cell, "+%d" % got, Color(0.85, 0.95, 0.6))
-	sfx_needed.emit("collect")
+		# Still count the visit so leyendas can appear even with the store full.
+	else:
+		got = mini(int(b["ready"]), space)
+		resources[produces] = amount(produces) + got
+		collected_total[produces] = int(collected_total.get(produces, 0)) + got
+		b["ready"] = int(b["ready"]) - got
+		float_requested.emit(cell, "+%d" % got, Color(0.85, 0.95, 0.6))
+		sfx_needed.emit("collect")
 	if typ == "cantera":
 		_maybe_muqui()
 	if typ == "orilla":
@@ -607,6 +622,8 @@ func consume_offline_report() -> Dictionary:
 
 
 func save() -> void:
+	if sim_mode or _is_shot_mode():
+		return
 	last_save_unix = int(Time.get_unix_time_from_system())
 	var data := {
 		"version": SAVE_VERSION,
@@ -1472,8 +1489,22 @@ func _tick_region(delta: float) -> void:
 	if current_region != "selva" or _is_shot_mode():
 		return
 	selva_time += delta
+	if not yacumama_seen and not yacumama_pending and selva_time >= 28.0 and yacumama_cd <= 0.0 and count_type("orilla") >= 1:
+		_maybe_yacumama_force()
 	if not chulla_seen and not chulla_pending and selva_time >= 22.0 and chulla_cd <= 0.0:
 		_begin_chulla()
+
+
+func _maybe_yacumama_force() -> void:
+	if _is_shot_mode() or yacumama_pending or yacumama_seen:
+		return
+	yacumama_pending = true
+	yacumama_cd = 110.0
+	yacumama_seen = true
+	unlock_legend("yacumama")
+	sfx_needed.emit("alert")
+	world_event.emit("yacumama")
+	_check_quests()
 
 
 func _maybe_yacumama() -> void:
@@ -1576,7 +1607,7 @@ func chulla_follow() -> void:
 func can_meet_supay() -> bool:
 	if supay_done:
 		return false
-	return centro_level() >= 5 and count_type("cantera") >= 1 and (is_legend_unlocked("muqui") or yacumama_seen)
+	return centro_level() >= 5 and count_type("cantera") >= 1 and selva_visited and (yacumama_seen or chulla_seen)
 
 
 func begin_supay_pact() -> void:

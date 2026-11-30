@@ -2,7 +2,7 @@ extends Node
 ## Single source of truth for the public name. Also set in project.godot and the Android export preset.
 
 const GAME_NAME := "Imperios y Leyendas"
-const GAME_VERSION := "0.10.0"
+const GAME_VERSION := "0.11.0"
 const PACKAGE_NAME := "dev.miltonbotx.imperiosyleyendas"
 
 const COLS := 9
@@ -10,12 +10,12 @@ const ROWS := 9
 const TILE_W := 160
 const TILE_H := 80
 
-const BASE_STORAGE := 40
-const QOLLQA_STORAGE := 30
+const BASE_STORAGE := 80
+const QOLLQA_STORAGE := 40
 const BASE_POPULATION := 0
 const OFFLINE_CAP_SEC := 4 * 3600
 
-const START_RESOURCES := {"comida": 52, "piedra": 52, "lana": 18, "madera": 8}
+const START_RESOURCES := {"comida": 56, "piedra": 80, "lana": 24, "madera": 8}
 const RESOURCE_ORDER := ["comida", "piedra", "lana", "madera"]
 
 const COST_SCALE := 1.75
@@ -58,7 +58,7 @@ const UNLOCK_AT := {
 	"anden": 1,
 	"qollqa": 2,
 	"cantera": 3,
-	"corral": 4,
+	"corral": 3,
 	"templo": 3,
 	"kallanka": 4,
 	"camino": 3,
@@ -78,7 +78,7 @@ const BUILDINGS := {
 		"yield": 0,
 		"unique": true,
 		"max_level": 5,
-		"cost": {"comida": 20, "piedra": 28, "lana": 8},
+		"cost": {"comida": 14, "piedra": 18, "lana": 5},
 	},
 	"vivienda": {
 		"produces": "",
@@ -111,7 +111,7 @@ const BUILDINGS := {
 		"yield": 0,
 		"unique": false,
 		"max_level": 3,
-		"cost": {"comida": 8, "piedra": 18, "lana": 2},
+		"cost": {"comida": 8, "piedra": 12, "lana": 2},
 	},
 	"cantera": {
 		"produces": "piedra",
@@ -144,7 +144,7 @@ const BUILDINGS := {
 		"yield": 0,
 		"unique": true,
 		"max_level": 3,
-		"cost": {"comida": 20, "piedra": 28, "lana": 8},
+		"cost": {"comida": 16, "piedra": 22, "lana": 6},
 	},
 	"templo": {
 		"produces": "",
@@ -166,7 +166,7 @@ const BUILDINGS := {
 		"yield": 0,
 		"unique": true,
 		"max_level": 3,
-		"cost": {"comida": 16, "piedra": 24, "lana": 8},
+		"cost": {"comida": 14, "piedra": 20, "lana": 6},
 	},
 	"camino": {
 		"produces": "",
@@ -231,7 +231,7 @@ const QUESTS := [
 		"id": "anden1",
 		"title": "Siembra la ladera",
 		"desc": "Construye un andén.",
-		"reward": {"comida": 8},
+		"reward": {"comida": 8, "piedra": 6},
 	},
 	{
 		"id": "collect_comida",
@@ -243,7 +243,7 @@ const QUESTS := [
 		"id": "vivienda1",
 		"title": "Más manos",
 		"desc": "Construye una vivienda.",
-		"reward": {"lana": 4},
+		"reward": {"lana": 4, "piedra": 6},
 	},
 	{
 		"id": "centro2",
@@ -255,13 +255,13 @@ const QUESTS := [
 		"id": "qollqa1",
 		"title": "Guardar la cosecha",
 		"desc": "Construye una qollqa.",
-		"reward": {"comida": 10},
+		"reward": {"comida": 10, "piedra": 6},
 	},
 	{
 		"id": "cantera_gate",
 		"title": "Abrir la cantera",
 		"desc": "Mejora el centro a nivel 3.",
-		"reward": {"piedra": 10},
+		"reward": {"piedra": 10, "lana": 6},
 	},
 	{
 		"id": "cantera1",
@@ -273,7 +273,7 @@ const QUESTS := [
 		"id": "corral_gate",
 		"title": "Preparar el rebaño",
 		"desc": "Mejora el centro a nivel 4.",
-		"reward": {"lana": 6},
+		"reward": {"lana": 8, "piedra": 8},
 	},
 	{
 		"id": "corral1",
@@ -441,7 +441,7 @@ func cost_for(type: String, to_level: int) -> Dictionary:
 	var base: Dictionary = BUILDINGS[type]["cost"]
 	var factor := pow(COST_SCALE, max(to_level - 1, 0))
 	if type == "centro":
-		factor = pow(1.6, max(to_level - 1, 0))
+		factor = pow(1.5, max(to_level - 1, 0))
 	var out := {}
 	for k in base:
 		out[k] = int(ceili(float(base[k]) * factor))

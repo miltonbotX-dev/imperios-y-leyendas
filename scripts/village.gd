@@ -9,6 +9,7 @@ var _last_pinch_dist := 0.0
 var _dragged := false
 var _press_pos := Vector2.ZERO
 var _shots_dir := ""
+var _sim_path := ""
 var _min_zoom := 0.55
 var _max_zoom := 1.35
 var _day_t := 0.18
@@ -22,6 +23,18 @@ func _ready() -> void:
 	for a in args:
 		if a.begins_with("--shots="):
 			_shots_dir = a.substr(8)
+		elif a == "--sim":
+			_sim_path = "/tmp/sim-balance.txt"
+		elif a.begins_with("--sim="):
+			_sim_path = a.substr(6)
+	if _sim_path != "":
+		print("SIM_START ", _sim_path)
+		var sim = load("res://scripts/sim_balance.gd").new()
+		add_child(sim)
+		sim.run(_sim_path)
+		print("SIM_QUIT")
+		get_tree().quit()
+		return
 	var start: Vector2 = world.cell_to_local(GameConfig.START_CELL)
 	camera.position = start
 	camera.zoom = Vector2(0.85, 0.85)

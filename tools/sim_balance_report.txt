@@ -1,0 +1,118 @@
+IMPERIOS Y LEYENDAS — simulación de ritmo  v0.10.0
+
+== binge ==
+Reloj total 1:30:00; juego activo 1:30:00
+Centro 5 | unidades { "guerrero": 4, "hondero": 0 } | incursiones ganadas 12 | chaskis 246 | selva sí
+Recursos finales: { "comida": 57, "piedra": 170, "lana": 0, "madera": 170 }
+Edificios: { "centro": { "n": 1, "max": 5 }, "anden": { "n": 3, "max": 2 }, "vivienda": { "n": 1, "max": 1 }, "qollqa": { "n": 2, "max": 1 }, "cantera": { "n": 2, "max": 3 }, "corral": { "n": 1, "max": 3 }, "templo": { "n": 1, "max": 1 }, "kallanka": { "n": 1, "max": 1 }, "camino": { "n": 5, "max": 1 }, "tambo": { "n": 1, "max": 1 }, "claro": { "n": 1, "max": 1 }, "orilla": { "n": 2, "max": 1 }, "chacra": { "n": 3, "max": 1 } }
+Bestiario: ["muqui", "ukuku", "chullachaqui", "supay", "yacumama", "amaru"]
+Objetivos hechos (25): anden1, collect_comida, vivienda1, centro2, qollqa1, cantera_gate, cantera1, corral_gate, corral1, upgrade_anden, templo1, ofrenda1, kallanka1, train1, raid1, centro5, camino3, tambo1, chaski1, selva1, chacra1, orilla1, yacumama1, chulla1, supay1
+Hitos:
+  [0:00] Nueva partida
+  [0:08] Objetivo anden1
+  [0:20] Objetivo collect_comida
+  [0:24] Objetivo vivienda1
+  [0:44] Objetivo centro2
+  [0:52] Objetivo qollqa1
+  [1:16] Objetivo cantera_gate
+  [1:24] Objetivo cantera1
+  [2:36] Incursión ganada (total 1, poder 3)
+  [5:08] Incursión ganada (total 2, poder 3)
+  [7:40] Incursión ganada (total 3, poder 3)
+  [8:08] Objetivo corral_gate
+  [8:16] Objetivo corral1
+  [8:32] Objetivo upgrade_anden
+  [8:48] Objetivo templo1
+  [8:52] Objetivo ofrenda1
+  [9:00] Objetivo kallanka1
+  [9:08] Objetivo train1
+  [9:12] Objetivo raid1
+  [11:40] Objetivo centro5
+  [11:48] Objetivo camino3
+  [12:04] Objetivo tambo1
+  [12:04] Ceja de selva desbloqueada
+  [12:08] Viaje a la ceja de selva
+  [12:20] Objetivo chaski1
+  [12:20] Objetivo selva1
+  [12:28] Objetivo chacra1
+  [12:28] Objetivo orilla1
+  [12:28] Chullachaqui
+  [12:36] Supay resuelto
+  [12:40] Objetivo yacumama1
+  [12:40] Objetivo chulla1
+  [12:40] Incursión ganada (total 4, poder 28)
+  [12:40] Yacumama
+  [12:44] Objetivo supay1
+  [22:24] Incursión ganada (total 5, poder 28)
+  [28:08] Incursión ganada (total 6, poder 26)
+  [31:20] Incursión ganada (total 7, poder 26)
+  [34:32] Incursión ganada (total 8, poder 26)
+  [37:44] Incursión ganada (total 9, poder 26)
+  [40:56] Incursión ganada (total 10, poder 26)
+  [44:08] Incursión ganada (total 11, poder 26)
+  [47:20] Incursión ganada (total 12, poder 26)
+Todos los objetivos se cumplieron.
+
+== casual_3d ==
+Reloj total día 3 01:06:00; juego activo 1:06:00
+Centro 5 | unidades { "guerrero": 4, "hondero": 0 } | incursiones ganadas 10 | chaskis 206 | selva sí
+Recursos finales: { "comida": 156, "piedra": 170, "lana": 164, "madera": 170 }
+Edificios: { "centro": { "n": 1, "max": 5 }, "anden": { "n": 3, "max": 3 }, "vivienda": { "n": 1, "max": 1 }, "qollqa": { "n": 2, "max": 1 }, "cantera": { "n": 2, "max": 3 }, "corral": { "n": 1, "max": 3 }, "templo": { "n": 1, "max": 1 }, "kallanka": { "n": 1, "max": 1 }, "camino": { "n": 5, "max": 1 }, "tambo": { "n": 1, "max": 1 }, "claro": { "n": 1, "max": 1 }, "chacra": { "n": 2, "max": 1 }, "orilla": { "n": 3, "max": 1 } }
+Bestiario: ["muqui", "ukuku", "chullachaqui", "supay", "yacumama", "amaru"]
+Objetivos hechos (25): anden1, collect_comida, vivienda1, centro2, qollqa1, cantera_gate, cantera1, corral_gate, corral1, upgrade_anden, templo1, ofrenda1, kallanka1, train1, raid1, centro5, camino3, tambo1, chaski1, selva1, chacra1, orilla1, yacumama1, chulla1, supay1
+Hitos:
+  [0:00] Nueva partida
+  [0:08] Objetivo anden1
+  [0:20] Objetivo collect_comida
+  [0:24] Objetivo vivienda1
+  [0:44] Objetivo centro2
+  [0:52] Objetivo qollqa1
+  [1:16] Objetivo cantera_gate
+  [1:24] Objetivo cantera1
+  [2:36] Incursión ganada (total 1, poder 3)
+  [5:08] Incursión ganada (total 2, poder 3)
+  [7:40] Incursión ganada (total 3, poder 3)
+  [8:08] Objetivo corral_gate
+  [8:16] Objetivo corral1
+  [8:32] Objetivo upgrade_anden
+  [8:48] Objetivo templo1
+  [8:52] Objetivo ofrenda1
+  [9:00] Objetivo kallanka1
+  [9:08] Objetivo train1
+  [9:12] Objetivo raid1
+  [11:40] Objetivo centro5
+  [11:48] Objetivo camino3
+  [6:12:00] Ausente 6:12:00 (produce tope 4h; +143 comida, +107 piedra, +28 lana, +0 madera)
+  [6:12:00] Objetivo tambo1
+  [6:12:04] Ceja de selva desbloqueada
+  [6:12:08] Viaje a la ceja de selva
+  [6:12:16] Objetivo chaski1
+  [6:12:16] Objetivo selva1
+  [6:12:20] Objetivo chacra1
+  [6:12:28] Objetivo orilla1
+  [6:12:28] Chullachaqui
+  [6:12:32] Supay resuelto
+  [6:12:36] Objetivo yacumama1
+  [6:12:36] Objetivo chulla1
+  [6:12:36] Yacumama
+  [6:12:40] Objetivo supay1
+  [6:13:12] Incursión ganada (total 4, poder 28)
+  [16:22:00] Ausente 16:22:00 (produce tope 4h; +0 comida, +0 piedra, +108 lana, +0 madera)
+  [16:23:12] Incursión ganada (total 5, poder 28)
+  [16:32:56] Incursión ganada (total 6, poder 28)
+  [22:34:00] Ausente 22:34:00 (produce tope 4h; +0 comida, +0 piedra, +132 lana, +0 madera)
+  [22:35:12] Incursión ganada (total 7, poder 28)
+  [día 2 08:44:00] Ausente día 2 08:44:00 (produce tope 4h; +0 comida, +0 piedra, +116 lana, +0 madera)
+  [día 2 08:45:12] Incursión ganada (total 8, poder 28)
+  [día 2 08:54:56] Incursión ganada (total 9, poder 28)
+  [día 2 14:56:00] Ausente día 2 14:56:00 (produce tope 4h; +0 comida, +0 piedra, +132 lana, +0 madera)
+  [día 2 14:57:12] Incursión ganada (total 10, poder 28)
+  [día 3 01:06:00] Ausente día 3 01:06:00 (produce tope 4h; +0 comida, +0 piedra, +116 lana, +0 madera)
+Todos los objetivos se cumplieron.
+
+== diagnóstico ==
+Centro 2 en sesión seguida: 0:44.
+La Yacumama aparece en estas partidas.
+El Chullachaqui aparece en estas partidas.
+El Supay sí se alcanza en al menos una partida simulada.
+El arranque (andén, cosecha, vivienda) cabe en los primeros 3 minutos.
