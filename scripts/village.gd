@@ -283,6 +283,13 @@ func _run_shots() -> void:
 	_capture("08-muqui.png")
 	if hud.has_method("hide_legend_modals"):
 		hud.hide_legend_modals()
+	if hud.has_method("open_settings"):
+		hud.open_settings()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_capture("09-ajustes.png")
+	if hud.has_method("hide_legend_modals"):
+		hud.hide_legend_modals()
 	print("shots done, quitting")
 	await get_tree().create_timer(0.2).timeout
 	get_tree().quit()

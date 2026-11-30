@@ -1,5 +1,13 @@
 # Registro de versiones — Imperios y Leyendas
 
+## v0.6.0 — Pulido
+
+- Panel de ajustes: silenciar música y efectos por separado, ver la versión y empezar de cero (el reinicio salió de la barra superior).
+- El adiestramiento, las ofrendas y el temporizador de incursiones avanzan mientras el juego está cerrado; las batallas no empiezan a tus espaldas.
+- Los edificios únicos ya construidos no se pueden colocar otra vez (el botón queda apagado).
+- Las mejoras muestran la etiqueta Mejora junto al costo. Templo y kallanka ya construidos quedan apagados en la barra.
+- Aldeanos y llamas un poco más visibles. Limpieza de audio al cerrar. Se excluyen herramientas y textos del APK (el peso sigue marcado por el motor y las dos arquitecturas).
+
 ## v0.5.0 — Leyendas y defensa
 
 - Kallanka (unica, desde centro 4) para entrenar guerreros y honderos, con cupo segun su nivel y barra de adiestramiento.

@@ -9,7 +9,7 @@ var _build_locks: Dictionary = {}
 var _build_labels: Dictionary = {}
 var _upgrade_btn: TextureButton
 var _cancel_btn: TextureButton
-var _reset_btn: TextureButton
+var _reset_btn: BaseButton
 var _mute_btn: TextureButton
 var _cost_row: HBoxContainer
 var _quest_title: Label
@@ -24,6 +24,10 @@ var _reset_armed := false
 var _dim := Color(0.45, 0.45, 0.45, 0.9)
 var _army_label: Label
 var _bestiary_btn: TextureButton
+var _settings_btn: TextureButton
+var _settings_panel: Panel
+var _set_music_btn: Button
+var _set_sfx_btn: Button
 var _train_btns: Dictionary = {}
 var _ofrenda_btn: TextureButton
 var _raid_banner: Panel
@@ -91,9 +95,9 @@ func _build_ui() -> void:
 	_mute_btn = _icon_button("res://assets/ico_sound_on.png", 64)
 	_mute_btn.pressed.connect(_on_mute)
 	top_row.add_child(_mute_btn)
-	_reset_btn = _icon_button("res://assets/ico_reset.png", 64)
-	_reset_btn.pressed.connect(_on_reset)
-	top_row.add_child(_reset_btn)
+	_settings_btn = _icon_button("res://assets/ico_settings.png", 64)
+	_settings_btn.pressed.connect(_toggle_settings)
+	top_row.add_child(_settings_btn)
 
 	_quest_panel = Panel.new()
 	_quest_panel.name = "QuestCard"
@@ -191,9 +195,10 @@ func _build_ui() -> void:
 
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 10)
+	row.add_theme_constant_override("separation", 8)
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(row)
+	var builds := row
 
 	for typ in GameConfig.BUILD_ORDER:
 		var wrap := VBoxContainer.new()
@@ -220,7 +225,7 @@ func _build_ui() -> void:
 		lab.add_theme_font_size_override("font_size", 11)
 		lab.add_theme_color_override("font_color", Color(0.92, 0.86, 0.74))
 		wrap.add_child(lab)
-		row.add_child(wrap)
+		builds.add_child(wrap)
 		_build_buttons[typ] = btn
 		_build_locks[typ] = lock
 		_build_labels[typ] = lab
@@ -248,6 +253,7 @@ func _build_ui() -> void:
 	_build_raid_panel()
 	_build_muqui_panel()
 	_build_bestiary_panel()
+	_build_settings_panel()
 
 
 func _build_offline_panel() -> void:
@@ -385,8 +391,9 @@ func _refresh() -> void:
 	for typ in _build_buttons:
 		var btn: TextureButton = _build_buttons[typ]
 		var unlocked: bool = GameState.is_unlocked(typ)
-		_build_locks[typ].visible = not unlocked
-		var ok: bool = unlocked and GameState.can_afford(GameConfig.cost_for(typ, 1))
+		var already_unique := GameConfig.is_unique(typ) and GameState.count_type(typ, 1, false) >= 1
+		_build_locks[typ].visible = (not unlocked) and not already_unique
+		var ok: bool = unlocked and GameState.can_afford(GameConfig.cost_for(typ, 1)) and not already_unique
 		var need := GameConfig.workers_for(typ, 1)
 		if need > GameState.workers_free():
 			ok = false
@@ -468,6 +475,7 @@ func _fill_cost_row() -> void:
 					var r := GameState.upgrade_reason(world.selected_cell)
 					if r != "Faltan recursos":
 						hint = r
+	var is_upgrade: bool = world.build_type == "" and world.selected_cell.x >= 0 and not cost.is_empty()
 	if hint != "":
 		var lab := Label.new()
 		lab.text = hint
@@ -475,6 +483,12 @@ func _fill_cost_row() -> void:
 		lab.add_theme_color_override("font_color", Color(0.95, 0.8, 0.5))
 		_cost_row.add_child(lab)
 		return
+	if is_upgrade:
+		var pre := Label.new()
+		pre.text = "Mejora"
+		pre.add_theme_font_size_override("font_size", 14)
+		pre.add_theme_color_override("font_color", Color(0.92, 0.86, 0.74))
+		_cost_row.add_child(pre)
 	for res in GameConfig.RESOURCE_ORDER:
 		if int(cost.get(res, 0)) <= 0:
 			continue
@@ -569,7 +583,8 @@ func _on_reset() -> void:
 func _refresh_mute() -> void:
 	if _mute_btn == null:
 		return
-	var path := "res://assets/ico_sound_off.png" if AudioManager.muted else "res://assets/ico_sound_on.png"
+	var silent := AudioManager.muted or (AudioManager.music_muted and AudioManager.sfx_muted)
+	var path := "res://assets/ico_sound_off.png" if silent else "res://assets/ico_sound_on.png"
 	_mute_btn.texture_normal = load(path)
 
 
@@ -864,6 +879,8 @@ func hide_legend_modals() -> void:
 		_bestiary_panel.visible = false
 	if _raid_banner:
 		_raid_banner.visible = false
+	if _settings_panel:
+		_settings_panel.visible = false
 
 
 func _fill_bestiary() -> void:
@@ -910,3 +927,72 @@ func _on_ofrenda() -> void:
 	AudioManager.play("ui")
 	GameState.ofrenda()
 	_refresh()
+
+
+func _build_settings_panel() -> void:
+	_settings_panel = _modal_panel("SettingsPanel", 460, 360)
+	var col := _modal_col(_settings_panel)
+	var title := Label.new()
+	title.text = "Ajustes"
+	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_color_override("font_color", Color(0.96, 0.91, 0.8))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(title)
+	var ver := Label.new()
+	ver.text = "%s  v%s" % [GameConfig.GAME_NAME, GameConfig.GAME_VERSION]
+	ver.add_theme_font_size_override("font_size", 14)
+	ver.add_theme_color_override("font_color", Color(0.8, 0.74, 0.62))
+	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(ver)
+	_set_music_btn = _text_button("Música", 280)
+	_set_music_btn.pressed.connect(func ():
+		AudioManager.set_music_muted(AudioManager.music_on())
+		_refresh_settings_buttons()
+		_refresh_mute()
+		AudioManager.play("ui")
+	)
+	col.add_child(_set_music_btn)
+	_set_sfx_btn = _text_button("Efectos", 280)
+	_set_sfx_btn.pressed.connect(func ():
+		AudioManager.set_sfx_muted(AudioManager.sfx_on())
+		_refresh_settings_buttons()
+		_refresh_mute()
+		if AudioManager.sfx_on():
+			AudioManager.play("ui")
+	)
+	col.add_child(_set_sfx_btn)
+	_reset_btn = _text_button("Empezar de cero", 280)
+	_reset_btn.pressed.connect(_on_reset)
+	col.add_child(_reset_btn)
+	var cred := Label.new()
+	cred.text = "Arte y música originales o de dominio público."
+	cred.add_theme_font_size_override("font_size", 13)
+	cred.add_theme_color_override("font_color", Color(0.8, 0.74, 0.62))
+	cred.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cred.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(cred)
+	var close := _text_button("Cerrar", 160)
+	close.pressed.connect(func ():
+		AudioManager.play("ui")
+		_settings_panel.visible = false
+	)
+	col.add_child(close)
+	_refresh_settings_buttons()
+
+
+func _refresh_settings_buttons() -> void:
+	if _set_music_btn:
+		_set_music_btn.text = "Música: %s" % ("encendida" if AudioManager.music_on() else "apagada")
+	if _set_sfx_btn:
+		_set_sfx_btn.text = "Efectos: %s" % ("encendidos" if AudioManager.sfx_on() else "apagados")
+
+
+func _toggle_settings() -> void:
+	AudioManager.play("ui")
+	_refresh_settings_buttons()
+	_settings_panel.visible = not _settings_panel.visible
+
+
+func open_settings() -> void:
+	_refresh_settings_buttons()
+	_settings_panel.visible = true

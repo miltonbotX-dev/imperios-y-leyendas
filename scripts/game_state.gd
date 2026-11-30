@@ -469,6 +469,23 @@ func _apply_offline_if_needed() -> void:
 
 
 func _simulate(seconds: float, report: Dictionary) -> void:
+	# Legends timers keep moving while away; battles never start offline.
+	if ofrenda_calm > 0.0:
+		ofrenda_calm = maxf(ofrenda_calm - seconds, 0.0)
+	if muqui_cd > 0.0:
+		muqui_cd = maxf(muqui_cd - seconds, 0.0)
+	if is_training():
+		if seconds >= train_left:
+			var kind := training_type
+			training_type = ""
+			train_left = 0.0
+			if unit_count() < unit_cap():
+				units[kind] = int(units.get(kind, 0)) + 1
+		else:
+			train_left -= seconds
+	if raid_phase == "idle" or raid_phase == "warning":
+		raid_timer = maxf(raid_timer - seconds, GameConfig.RAID_WARN + 1.0)
+		raid_phase = "idle"
 	# Each building gets the full offline window. Construction consumes part of it first.
 	for b in buildings:
 		var remain := seconds

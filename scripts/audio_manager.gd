@@ -3,9 +3,10 @@ extends Node
 const SETTINGS_PATH := "user://settings.json"
 
 var muted := false
+var music_muted := false
+var sfx_muted := false
 var _music: AudioStreamPlayer
 var _streams: Dictionary = {}
-var _sfx_players: Array = []
 
 
 func _ready() -> void:
@@ -32,13 +33,19 @@ func _ready() -> void:
 	add_child(_music)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	GameState.sfx_needed.connect(play)
-	if not muted:
-		# music starts when the village is entered
-		pass
+	tree_exiting.connect(_cleanup)
+
+
+func music_on() -> bool:
+	return not muted and not music_muted
+
+
+func sfx_on() -> bool:
+	return not muted and not sfx_muted
 
 
 func start_music() -> void:
-	if muted:
+	if not music_on():
 		if _music.playing:
 			_music.stop()
 		return
@@ -51,12 +58,12 @@ func stop_music() -> void:
 
 
 func play(kind: String) -> void:
-	if muted:
-		return
-	if not _streams.has(kind) or _streams[kind] == null:
-		return
 	if kind == "music":
 		start_music()
+		return
+	if not sfx_on():
+		return
+	if not _streams.has(kind) or _streams[kind] == null:
 		return
 	var p := AudioStreamPlayer.new()
 	p.stream = _streams[kind]
@@ -73,10 +80,38 @@ func toggle_mute() -> void:
 func set_muted(value: bool) -> void:
 	muted = value
 	_save_settings()
-	if muted:
-		_music.stop()
-	else:
+	_apply()
+
+
+func set_music_muted(value: bool) -> void:
+	music_muted = value
+	if not music_muted:
+		muted = false
+	_save_settings()
+	_apply()
+
+
+func set_sfx_muted(value: bool) -> void:
+	sfx_muted = value
+	if not sfx_muted:
+		muted = false
+	_save_settings()
+	_apply()
+
+
+func _apply() -> void:
+	if music_on():
 		start_music()
+	else:
+		stop_music()
+
+
+func _cleanup() -> void:
+	if _music != null:
+		_music.stop()
+	for c in get_children():
+		if c is AudioStreamPlayer:
+			(c as AudioStreamPlayer).stop()
 
 
 func _load_settings() -> void:
@@ -88,10 +123,16 @@ func _load_settings() -> void:
 	var parsed: Variant = JSON.parse_string(f.get_as_text())
 	if typeof(parsed) == TYPE_DICTIONARY:
 		muted = bool(parsed.get("muted", false))
+		music_muted = bool(parsed.get("music_muted", false))
+		sfx_muted = bool(parsed.get("sfx_muted", false))
 
 
 func _save_settings() -> void:
 	var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"muted": muted}))
+	f.store_string(JSON.stringify({
+		"muted": muted,
+		"music_muted": music_muted,
+		"sfx_muted": sfx_muted,
+	}))
